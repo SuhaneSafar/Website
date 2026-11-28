@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import Navbar from "../components/Navbar";
 import HeroSection from "../components/HeroSection";
 import UpcomingAdventures from "../components/UpcomingAdventures";
@@ -10,21 +10,15 @@ import Reviews from "../components/Reviews";
 import Footer from "../components/Footer";
 import TeamMembers from "../components/TeamMmebers";
 import MetaData from "../container/MetaData";
-import { FaWhatsapp, FaRobot, FaTimes } from "react-icons/fa";
+import { FaWhatsapp } from "react-icons/fa";
 
 const Home = () => {
-  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
-
-  const toggleChatbot = () => {
-    setIsChatbotOpen(!isChatbotOpen);
-  };
-
   return (
   <div className="cursor-default">
-    <MetaData 
-      title="Suhane Safar - Adventure Travel Community | Best Travel Trips in India"
-      description="Join India's fastest-growing youth travel community. Adventure trips, community treks, and unforgettable experiences in Manali, Shimla, Udaipur, and more. Built by IIT Roorkee students."
-      keywords="travel community, adventure trips, youth travel, trekking, Manali, Shimla, Udaipur, Dharamshala, Kareri Lake, IIT Roorkee, student travel, group trips, solo travel, female safety, travel India"
+    <MetaData
+      title="Suhane Safar - Travel More, Worry Less | Adventure Travel Community"
+      description="Travel More - Worry Less. Join India's fastest-growing youth travel community. Adventure trips, community treks, and unforgettable experiences in Manali, Shimla, Udaipur, and more. Built by IIT Roorkee students."
+      keywords="travel community, adventure trips, youth travel, trekking, Manali, Shimla, Udaipur, Dharamshala, Kareri Lake, IIT Roorkee, student travel, group trips, solo travel, female safety, travel India, Raipur"
       image="https://suhanesafar.com/Images/hero-bg.jpg"
       url="https://suhanesafar.com/"
     />
@@ -38,11 +32,6 @@ const Home = () => {
     <Reviews />
     <TeamMembers />
     <Footer />
-    
-    {/* Chatbot Iframe */}
-  
-
-    
 
     {/* WhatsApp Button */}
     <a
@@ -50,35 +39,9 @@ const Home = () => {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp"
-      style={{
-        position: 'fixed',
-        right: '50px',
-        bottom: '50px',
-        zIndex: 1000,
-        width: '60px',
-        height: '60px',
-        backgroundColor: '#25D366',
-        color: '#fff',
-        borderRadius: '9999px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-        textDecoration: 'none',
-        fontWeight: 700,
-        fontFamily: 'inherit',
-        transition: 'all 0.3s ease',
-      }}
-      onMouseEnter={(e) => {
-        e.target.style.backgroundColor = '#128C7E';
-        e.target.style.transform = 'scale(1.1)';
-      }}
-      onMouseLeave={(e) => {
-        e.target.style.backgroundColor = '#25D366';
-        e.target.style.transform = 'scale(1)';
-      }}
+      className="fixed right-4 bottom-4 sm:right-8 sm:bottom-8 z-[1000] flex h-14 w-14 sm:h-[60px] sm:w-[60px] items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_4px_12px_rgba(0,0,0,0.2)] transition-all duration-300 hover:scale-110 hover:bg-[#128C7E]"
     >
-      <FaWhatsapp color="white" size={40} />
+      <FaWhatsapp className="h-8 w-8 sm:h-10 sm:w-10" />
     </a>
   </div>
   );

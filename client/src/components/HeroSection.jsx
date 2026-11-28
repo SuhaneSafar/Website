@@ -2,6 +2,16 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { FaWhatsapp, FaTelegramPlane, FaInstagram, FaPhoneAlt, FaStar, FaPlay, FaYoutube } from "react-icons/fa";
 import testimonials from "../utils/reviews";
+import { SLOGAN } from "../utils/siteInfo";
+
+// Computed once at module load so the particles don't jump on every re-render.
+const PARTICLES = Array.from({ length: 30 }, () => ({
+  left: `${Math.random() * 100}%`,
+  top: `${Math.random() * 100}%`,
+  animationDelay: `${Math.random() * 3}s`,
+  animationDuration: `${2 + Math.random() * 3}s`,
+}));
+
 const HeroSection = () => {
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
@@ -34,7 +44,7 @@ const HeroSection = () => {
       <div className="absolute inset-0">
         {/* Background Image with Parallax Effect */}
         <div
-          className="absolute inset-0 bg-cover bg-center bg-fixed bg-no-repeat transform scale-105"
+          className="absolute inset-0 bg-cover bg-center bg-scroll lg:bg-fixed bg-no-repeat transform scale-105"
           style={{
             backgroundImage: "url('/Images/hero-bg.jpg')",
           }}
@@ -48,16 +58,11 @@ const HeroSection = () => {
         
         {/* Enhanced Animated Particles */}
         <div className="absolute inset-0">
-          {[...Array(30)].map((_, i) => (
+          {PARTICLES.map((style, i) => (
             <div
               key={i}
               className="absolute w-1 h-1 bg-white rounded-full opacity-20 animate-pulse"
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
-                animationDelay: `${Math.random() * 3}s`,
-                animationDuration: `${2 + Math.random() * 3}s`,
-              }}
+              style={style}
             ></div>
           ))}
         </div>
@@ -89,7 +94,7 @@ const HeroSection = () => {
             {/* Main Button Content */}
             <div className="relative inline-flex items-center gap-2.5 bg-sky-950/80 backdrop-blur-xl px-7 py-2.5 rounded-full text-base font-normal text-sky-200 group-hover:bg-sky-900/90 transition-colors w-full h-full">
               <div className="w-2 h-2 bg-sky-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.8)]"></div>
-              <span className="font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300 animate-gradient">Inter IIT Carnival</span>
+              <span className="font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300 animate-gradient">Inter IIT Carnival 2.0 · Manali</span>
             </div>
 
             {/* Glowing Blinking NEW badge */}
@@ -109,18 +114,20 @@ const HeroSection = () => {
             transition-all duration-1000 delay-300 transform
             ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}
           `}>
-            Start Your   Safar
-            {/* <span className="relative inline-block">
-              <span className="bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 bg-clip-text text-transparent animate-pulse">
-              
-              </span>
-              <div className="absolute -bottom-2 left-0 right-0 h-1 bg-gradient-to-r from-yellow-400 to-red-500 rounded-full animate-pulse"></div>
-            </span>{" "} */}
+            Start Your Safar
             <br />
-            
-              Today
-      
+            Today
           </h1>
+
+          {/* Slogan */}
+          <p className={`
+            -mt-2 mb-6 text-xl sm:text-2xl lg:text-3xl font-black tracking-wide
+            bg-gradient-to-r from-yellow-300 via-orange-300 to-sky-300 bg-clip-text text-transparent
+            transition-all duration-1000 delay-300 transform
+            ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'}
+          `}>
+            {SLOGAN}
+          </p>
 
           {/* Animated Subtitle */}
           <div className={`
@@ -158,7 +165,10 @@ const HeroSection = () => {
             transition-all duration-1000 delay-900 transform
             ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}
           `}>
-            <button className="group bg-white/10 backdrop-blur-xl border-2 border-blue-400/50 hover:border-yellow-400/70 text-white font-bold py-4 px-10 rounded-full text-lg transition-all duration-500 shadow-2xl transform hover:scale-105 hover:shadow-blue-500/25 relative overflow-hidden">
+            <button
+              type="button"
+              onClick={() => document.getElementById("home")?.nextElementSibling?.scrollIntoView({ behavior: "smooth" })}
+              className="group bg-white/10 backdrop-blur-xl border-2 border-blue-400/50 hover:border-yellow-400/70 text-white font-bold py-4 px-10 rounded-full text-lg transition-all duration-500 shadow-2xl transform hover:scale-105 hover:shadow-blue-500/25 relative overflow-hidden">
               <span className="relative z-10 flex items-center gap-3">
                 <FaPlay className="group-hover:translate-x-1 transition-transform duration-300" />
                 Explore Trips

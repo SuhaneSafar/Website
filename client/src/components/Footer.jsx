@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useFeedback } from "../context/FeedbackContext";
 import {
   FaInstagram,
@@ -8,10 +8,23 @@ import {
   FaFacebookF,
   FaWhatsapp,
   FaTelegram,
+  FaLocationDot,
+  FaPhone,
 } from "react-icons/fa6";
+import { SLOGAN, OFFICES } from "../utils/siteInfo";
+
+const formatPhone = (p) => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
 
 const Footer = () => {
   const { openFeedbackModal } = useFeedback();
+  const dots = useMemo(
+    () =>
+      Array.from({ length: 30 }, () => ({
+        left: `${Math.random() * 100}%`,
+        top: `${Math.random() * 100}%`,
+      })),
+    []
+  );
   const [formData, setFormData] = useState({
     name: "",
     contact: "",
@@ -84,15 +97,11 @@ const Footer = () => {
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute inset-0">
-          {[...Array(30)].map((_, i) => (
+          {dots.map((d, i) => (
             <div
               key={i}
               className="absolute w-1 h-1 bg-white rounded-full opacity-20"
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
-                animationDelay: `${Math.random() * 3}s`,
-              }}
+              style={{ left: d.left, top: d.top }}
             ></div>
           ))}
         </div>
@@ -290,9 +299,53 @@ const Footer = () => {
         </div>
       </div>
 
+      {/* Offices / Contact */}
+      <div className="relative max-w-7xl mx-auto mt-12">
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <div className="w-2 h-2 bg-gradient-to-r from-sky-400 to-yellow-400 rounded-full"></div>
+          Visit Us
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {OFFICES.map((office) => (
+            <address
+              key={office.address}
+              className="not-italic bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-5"
+            >
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-3 text-gray-300 hover:text-white transition-colors duration-300"
+              >
+                <FaLocationDot className="mt-1 shrink-0 text-sky-400" />
+                <span>
+                  <span className="block font-semibold text-white">{office.city}</span>
+                  {office.address}
+                </span>
+              </a>
+              <div className="mt-3 flex flex-col gap-2">
+                {office.phones.map((p) => (
+                  <a
+                    key={p}
+                    href={`tel:+91${p}`}
+                    className="flex items-center gap-3 text-gray-300 hover:text-white transition-colors duration-300"
+                  >
+                    <FaPhone className="shrink-0 text-yellow-400" />
+                    {formatPhone(p)}
+                  </a>
+                ))}
+              </div>
+            </address>
+          ))}
+        </div>
+      </div>
+
       {/* Enhanced Footer bottom */}
-      <div className="relative mt-16 pt-8 border-t border-white/10">
+      <div className="relative mt-12 pt-8 border-t border-white/10">
         <div className="text-center">
+          <p className="text-lg sm:text-xl font-black tracking-wide mb-4 bg-gradient-to-r from-sky-300 to-yellow-300 bg-clip-text text-transparent">
+            {SLOGAN}
+          </p>
           <div className="flex items-center justify-center gap-2 mb-4">
             <div className="w-2 h-2 bg-sky-400 rounded-full animate-pulse"></div>
             <div className="w-2 h-2 bg-yellow-400 rounded-full animate-pulse" style={{animationDelay: '0.2s'}}></div>

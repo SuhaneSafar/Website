@@ -102,8 +102,8 @@ const Navbar = () => {
             <span className="text-lg sm:text-xl lg:text-2xl font-bold tracking-wide bg-gradient-to-r from-white via-sky-100 to-yellow-100 bg-clip-text text-transparent">
               Suhane Safar
             </span>
-            <span className="text-sky-200 text-xs sm:text-sm font-medium opacity-80 -mt-1">
-              Adventure Awaits
+            <span className="text-sky-200 text-xs sm:text-sm font-medium opacity-80 -mt-1 whitespace-nowrap">
+              Travel More - Worry Less
             </span>
           </div>
         </a>
@@ -121,7 +121,7 @@ const Navbar = () => {
             <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-0 h-0.5 bg-gradient-to-r from-sky-400 to-yellow-400 group-hover:w-full transition-all duration-300"></div>
           </a> */}
             <a href="/inter-iit-carnival" className="relative group px-3 py-2 text-white/90 hover:text-white transition-all duration-300 text-sm xl:text-base font-medium bg-gradient-to-r from-purple-600/20 to-yellow-500/20 rounded-lg border border-yellow-400/30 hover:border-yellow-400/60">
-            <span className="relative z-10 font-semibold">🏆 Inter IIT Carnival</span>
+            <span className="relative z-10 font-semibold whitespace-nowrap">🏆 Inter IIT Carnival 2.0</span>
             {/* Enhanced NEW Badge with glow effect */}
             <div className="absolute -top-2 -right-2 z-30">
               <div className="relative">
@@ -254,7 +254,7 @@ const Navbar = () => {
             className="relative group w-full max-w-xs text-center py-3 px-6 text-white/90 hover:text-white transition-all duration-300 text-lg font-medium bg-gradient-to-r from-purple-600/20 to-yellow-500/20 rounded-xl border border-yellow-400/40 hover:border-yellow-400/70"
             onClick={closeMobileMenu}
           >
-            <span className="relative z-10 font-semibold">🏆 Inter IIT Carnival</span>
+            <span className="relative z-10 font-semibold whitespace-nowrap">🏆 Inter IIT Carnival 2.0</span>
             {/* Enhanced NEW Badge for Mobile */}
             <div className="absolute -top-3 -right-3 z-30">
               <div className="relative">

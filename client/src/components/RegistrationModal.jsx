@@ -4,8 +4,6 @@ import { useRegistration } from '../context/RegistrationContext';
 import { submitRegistration } from '../api/events';
 import { uploadImageToCloudinary } from '../api/cloudinary';
 import { FaTimes, FaCloudUploadAlt, FaQrcode, FaRegCopy, FaCheck } from 'react-icons/fa';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 // UPI and QR CODE
 const UPI_ID = "9635181037@apl";
@@ -75,7 +73,12 @@ const RegistrationModal = () => {
     }
   };
 
-  const generatePDFReceipt = (registrationData, logoImg) => {
+  const generatePDFReceipt = async (registrationData, logoImg) => {
+    // Loaded on demand so the PDF library isn't in the main bundle for every visitor.
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF();
     
     if (logoImg) {
@@ -253,7 +256,7 @@ const RegistrationModal = () => {
         img.src = '/image.png';
       });
 
-      generatePDFReceipt(registrationData, logoImg);
+      await generatePDFReceipt(registrationData, logoImg);
 
       toast.success('Registration Successful! Receipt Downloaded.', { id: loadingToast });
       
