@@ -20,7 +20,7 @@ const CommunityTreks = () => (
         Challenge yourself with our expertly guided trekking adventures through India's most spectacular mountain ranges
       </p>
     </div>
-    
+
     <div className="relative">
       <Swiper
         modules={[Navigation, Pagination, Autoplay]}
@@ -87,7 +87,7 @@ const CommunityTreks = () => (
                     <span>Himalayan Adventure</span>
                   </div>
                 </div>
-                
+
                 <div className="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl">
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
@@ -108,7 +108,7 @@ const CommunityTreks = () => (
           </SwiperSlide>
         ))}
       </Swiper>
-      
+
       {/* Custom Navigation Buttons */}
       <div className="treks-button-prev absolute left-4 top-1/2 transform -translate-y-1/2 z-10 bg-white/90 hover:bg-white shadow-lg rounded-full p-3 cursor-pointer transition-all duration-300 hover:scale-110">
         <FaChevronLeft className="text-blue-600 text-xl" />
@@ -117,7 +117,7 @@ const CommunityTreks = () => (
         <FaChevronRight className="text-blue-600 text-xl" />
       </div>
     </div>
-    
+
     {/* Custom styles for pagination */}
     <style>{`
       .treks-bullet {
