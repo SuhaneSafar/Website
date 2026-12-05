@@ -37,7 +37,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
 
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this registration?')) return;
-    
+
     const loadingToast = toast.loading('Deleting...');
     const { error } = await deleteRegistrationRecord(id);
     if (error) {
@@ -61,13 +61,13 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center py-6 px-4 sm:px-6">
-      <div 
+      <div
         className="absolute inset-0 bg-slate-900/90 backdrop-blur-md"
         onClick={onClose}
       ></div>
 
       <div className="relative w-full max-w-6xl bg-slate-900 border border-sky-500/30 rounded-2xl shadow-2xl flex flex-col h-full max-h-[95vh] overflow-hidden">
-        
+
         {/* Header */}
         <div className="bg-slate-800/80 px-6 py-4 flex justify-between items-center border-b border-white/5 shrink-0 z-10 shadow-md">
           <div>
@@ -77,14 +77,14 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
             <p className="text-sky-400 text-sm font-medium mt-1">Total Registrations: {registrations.length}</p>
           </div>
           <div className="flex gap-4 items-center">
-            <button 
+            <button
               onClick={loadRegistrations}
               className="text-sm font-semibold text-sky-400 hover:text-white transition-colors"
             >
               Refresh
             </button>
-            <button 
-              onClick={onClose} 
+            <button
+              onClick={onClose}
               className="text-slate-400 hover:text-white transition-colors p-2 bg-slate-800 rounded-full hover:bg-slate-700"
             >
               <FaTimes size={20} />
@@ -107,7 +107,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
               {registrations.map((reg) => (
                 <div key={reg.id} className="bg-slate-800/50 border border-slate-700 hover:border-sky-500/50 rounded-xl p-5 flex flex-col transition-colors">
-                  
+
                   {/* Trip Header */}
                   <div className="flex justify-between items-start mb-3 border-b border-slate-700/50 pb-3">
                     <div>
@@ -117,7 +117,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
                       <h3 className="text-lg font-bold text-white mt-1 leading-tight">{reg.trip_title}</h3>
                       <p className="text-xs text-slate-400 mt-0.5">{formatDateIST(reg.created_at)}</p>
                     </div>
-                    <button 
+                    <button
                       onClick={() => handleDelete(reg.id)}
                       className="text-slate-500 hover:text-red-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md"
                       title="Delete Registration"
@@ -137,12 +137,16 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
                       <span className="text-white">{reg.age} / {reg.gender}</span>
                     </div>
                     <div className="flex justify-between text-sm">
+                      <span className="text-slate-400">Blood Group:</span>
+                      <span className="text-white">{reg.blood_group || 'N/A'}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
                       <span className="text-slate-400">Email:</span>
                       <span className="text-sky-300 truncate ml-2">{reg.email}</span>
                     </div>
                     <div className="flex justify-between text-sm items-center">
                       <span className="text-slate-400">WhatsApp:</span>
-                      <a href={`https://wa.me/${reg.whatsapp ? reg.whatsapp.replace(/\D/g,'') : ''}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-green-400 hover:text-green-300">
+                      <a href={`https://wa.me/${reg.whatsapp ? reg.whatsapp.replace(/\D/g, '') : ''}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-green-400 hover:text-green-300">
                         <FaWhatsapp /> {reg.whatsapp || 'N/A'}
                       </a>
                     </div>
@@ -150,11 +154,11 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
                       <span className="text-slate-400">Emergency:</span>
                       <span className="text-white">{reg.emergency_contact}</span>
                     </div>
-                    
+
                     <div className="mt-3 pt-2 border-t border-slate-700/50">
                       <div className="flex flex-col gap-0.5 text-xs">
-                        <span className="text-slate-400">Institution: <span className="text-slate-300">{reg.institution} ({reg.course})</span></span>
-                        <span className="text-slate-400">Dept/Year: <span className="text-slate-300">{reg.department}</span></span>
+                        <span className="text-slate-400">Institution: <span className="text-slate-300">{[reg.institution, reg.course ? `(${reg.course})` : ''].filter(Boolean).join(' ') || 'N/A'}</span></span>
+                        <span className="text-slate-400">Dept/Year: <span className="text-slate-300">{reg.department || 'N/A'}</span></span>
                         <span className="text-slate-400">Pickup: <span className="text-slate-300 font-medium">{reg.pickup_drop}</span></span>
                       </div>
                     </div>
@@ -166,7 +170,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
                       <span className="text-xs text-slate-400">Transaction No:</span>
                       <span className="text-xs font-mono text-yellow-400">{reg.transaction_no}</span>
                     </div>
-                    <button 
+                    <button
                       onClick={() => setSelectedImage(reg.payment_screenshot)}
                       className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-sky-500/10 border border-slate-700 hover:border-sky-500/50 rounded-lg text-sm font-medium text-sky-400 transition-colors"
                     >
@@ -183,20 +187,20 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
 
       {/* Image Popup Overlay */}
       {selectedImage && (
-        <div 
+        <div
           className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90 p-4 sm:p-8"
           onClick={() => setSelectedImage(null)}
         >
           <div className="relative max-w-3xl max-h-[90vh] w-full flex items-center justify-center" onClick={e => e.stopPropagation()}>
-            <button 
+            <button
               className="absolute -top-12 right-0 text-white hover:text-red-400 transition-colors p-2"
               onClick={() => setSelectedImage(null)}
             >
               <FaTimes size={28} />
             </button>
-            <img 
-              src={selectedImage} 
-              alt="Payment Screenshot" 
+            <img
+              src={selectedImage}
+              alt="Payment Screenshot"
               className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl border border-white/10"
             />
           </div>
