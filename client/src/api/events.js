@@ -419,6 +419,28 @@ export const fetchAllRegistrations = async () => {
 };
 
 /**
+ * Update a Registration
+ */
+export const updateRegistrationRecord = async (id, updatedData) => {
+  try {
+    const { data, error } = await supabase
+      .from('registrations')
+      .update(updatedData)
+      .eq('id', id)
+      .select();
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('Registration not found or update not permitted');
+    }
+    return { data: data[0], error: null };
+  } catch (error) {
+    console.error('Error updating registration:', error);
+    return { data: null, error: error.message };
+  }
+};
+
+/**
  * Delete a Registration
  */
 export const deleteRegistrationRecord = async (id) => {

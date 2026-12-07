@@ -54,4 +54,4 @@ const Amenities = () => (
   </div>
 );
 
-export default Amenities; 
+export default Amenities;

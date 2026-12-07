@@ -9,6 +9,24 @@ import { FaTimes, FaCloudUploadAlt, FaQrcode, FaRegCopy, FaCheck } from 'react-i
 const UPI_ID = "9635181037@apl";
 const QR_IMAGE = "/qr.png";
 
+const formatReceiptDate = (dateValue) => {
+  if (!dateValue) return 'TBA';
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return 'TBA';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(parsed);
+};
+
+const getTripTypeLabel = (tripType) => {
+  if (tripType === 'adventure') return 'Upcoming Adventure';
+  if (tripType === 'inter_iit_2.0') return 'Inter IIT Carnival 2.0';
+  return 'Community Trip';
+};
+
 const RegistrationModal = () => {
   const { isRegistrationModalOpen, closeRegistrationModal, selectedTrip } = useRegistration();
 
@@ -20,6 +38,7 @@ const RegistrationModal = () => {
     course: '',
     institution: '',
     department: '',
+    roll_number: '',
     whatsapp: '',
     emergency_contact: '',
     email: '',
@@ -31,6 +50,10 @@ const RegistrationModal = () => {
 
   const [paymentScreenshot, setPaymentScreenshot] = useState(null);
   const [screenshotPreview, setScreenshotPreview] = useState(null);
+  const [screenshotPreviewError, setScreenshotPreviewError] = useState(false);
+  const [adharIdFile, setAdharIdFile] = useState(null);
+  const [adharIdPreview, setAdharIdPreview] = useState(null);
+  const [adharPreviewError, setAdharPreviewError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
 
@@ -58,20 +81,53 @@ const RegistrationModal = () => {
     setTimeout(() => setIsCopied(false), 2000);
   };
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error("Image must be less than 5MB");
-        return;
-      }
-      setPaymentScreenshot(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setScreenshotPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+  const handleImageFileSelect = (file, { maxMb = 10, label = 'Image', onSelect, onPreview, onPreviewError }) => {
+    if (!file) return;
+    const isImageFile =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|avif|svg|jfif|ico)$/i.test(file.name);
+
+    if (!isImageFile) {
+      toast.error(`Please upload a valid ${label} file (JPG, PNG, HEIC, WEBP, etc.)`);
+      return;
     }
+    if (file.size > maxMb * 1024 * 1024) {
+      toast.error(`${label} must be less than ${maxMb}MB`);
+      return;
+    }
+
+    onSelect(file);
+    onPreviewError(false);
+
+    const isHeicLike = /\.(heic|heif)$/i.test(file.name) || /image\/hei[cf]/i.test(file.type);
+    if (isHeicLike) {
+      onPreview(null);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => onPreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleImageChange = (e) => {
+    handleImageFileSelect(e.target.files[0], {
+      maxMb: 10,
+      label: 'Payment screenshot',
+      onSelect: setPaymentScreenshot,
+      onPreview: setScreenshotPreview,
+      onPreviewError: setScreenshotPreviewError,
+    });
+  };
+
+  const handleAdharIdChange = (e) => {
+    handleImageFileSelect(e.target.files[0], {
+      maxMb: 10,
+      label: 'ID image',
+      onSelect: setAdharIdFile,
+      onPreview: setAdharIdPreview,
+      onPreviewError: setAdharPreviewError,
+    });
   };
 
   const generatePDFReceipt = async (registrationData, logoImg, screenshotImg) => {
@@ -122,10 +178,10 @@ const RegistrationModal = () => {
       body: [
         [
           registrationData.trip_title,
-          registrationData.trip_type === 'adventure' ? 'Upcoming Adventure' : 'Community Trip',
+          getTripTypeLabel(registrationData.trip_type),
           selectedTrip.duration || 'N/A',
-          selectedTrip.startDate ? new Date(selectedTrip.startDate).toLocaleDateString() : 'TBA',
-          selectedTrip.endDate ? new Date(selectedTrip.endDate).toLocaleDateString() : 'TBA',
+          formatReceiptDate(selectedTrip.startDate),
+          formatReceiptDate(selectedTrip.endDate),
           `₹${payableAmount || 'N/A'}`
         ]
       ],
@@ -157,6 +213,7 @@ const RegistrationModal = () => {
         ['Medical Issues', registrationData.medical_issue],
         ['Friends Joining', registrationData.friends_joining],
         ['Institution', institutionDetails],
+        ['Roll Number', registrationData.roll_number || 'N/A'],
         ['Pickup Location', registrationData.pickup_drop],
         ['Payment Transaction No.', registrationData.transaction_no],
       ],
@@ -210,6 +267,11 @@ const RegistrationModal = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (!adharIdFile) {
+      toast.error('Please upload your Aadhaar ID or other valid ID image');
+      return;
+    }
+
     if (!paymentScreenshot) {
       toast.error('Please upload a payment screenshot');
       return;
@@ -219,13 +281,16 @@ const RegistrationModal = () => {
     const loadingToast = toast.loading('Processing Registration...');
 
     try {
-      // 1. Upload Screenshot to Cloudinary
-      const imageUrl = await uploadImageToCloudinary(paymentScreenshot, 'registrations');
+      // 1. Upload Payment Screenshot & ID Proof to Cloudinary
+      const [imageUrl, adharIdUrl] = await Promise.all([
+        uploadImageToCloudinary(paymentScreenshot, 'registrations'),
+        uploadImageToCloudinary(adharIdFile, 'registrations/id_proofs'),
+      ]);
 
       // 2. Prepare Data for Supabase
       const registrationData = {
         trip_type: selectedTrip.type || 'adventure',
-        trip_id: selectedTrip.id,
+        trip_id: selectedTrip.id ?? '00000000-0000-0000-0000-000000000000',
         trip_title: selectedTrip.title,
         name: formData.name,
         age: parseInt(formData.age),
@@ -234,6 +299,8 @@ const RegistrationModal = () => {
         course: formData.course,
         institution: formData.institution,
         department: formData.department,
+        roll_number: formData.roll_number,
+        adhar_id: adharIdUrl,
         whatsapp: formData.whatsapp,
         emergency_contact: formData.emergency_contact,
         email: formData.email,
@@ -251,7 +318,7 @@ const RegistrationModal = () => {
 
       // 4. Send Email Notification via Web3Forms (More reliable than FormSubmit)
       try {
-        await fetch("https://api.web3forms.com/submit", {
+        const emailResponse = await fetch("https://api.web3forms.com/submit", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -259,22 +326,30 @@ const RegistrationModal = () => {
           },
           body: JSON.stringify({
             access_key: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY,
-            subject: `New Trip Registration - ${formData.name}`,
+            subject: `New Trip Registration - ${formData.name} (${selectedTrip.title})`,
             from_name: "Suhane Safar Notifications",
             Name: formData.name,
             Email: formData.email || 'Not provided',
             WhatsApp: formData.whatsapp || 'Not provided',
+            Emergency_Contact: formData.emergency_contact || 'Not provided',
             Blood_Group: formData.blood_group || 'Not provided',
             Trip: selectedTrip.title,
+            Trip_Type: registrationData.trip_type,
             Amount_Paid: `₹${payableAmount}`,
             Transaction_ID: formData.transaction_no,
             Pickup_Point: formData.pickup_drop,
             Institution: [formData.institution, formData.course ? `(${formData.course})` : ''].filter(Boolean).join(' ') || 'Not provided',
+            Department: formData.department || 'Not provided',
+            Roll_Number: formData.roll_number || 'Not provided',
+            Adhar_ID: adharIdUrl,
             Medical_Issues: formData.medical_issue || 'None',
             Friends_Joining: formData.friends_joining || 'None',
             Payment_Screenshot: imageUrl
           })
         });
+        if (!emailResponse.ok) {
+          console.error("Email delivery failed with status:", emailResponse.status);
+        }
       } catch (emailErr) {
         console.error("Email delivery failed:", emailErr);
       }
@@ -312,40 +387,63 @@ const RegistrationModal = () => {
         }),
         new Promise((resolve) => {
           if (!paymentScreenshot) return resolve(null);
+
+          const renderImageToJpeg = (src, { useCors = false, onError } = {}) => {
+            const img = new Image();
+            if (useCors) img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              try {
+                const canvas = document.createElement('canvas');
+                const maxDim = 1200;
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+
+                if (w > h && w > maxDim) {
+                  h = Math.round((h * maxDim) / w);
+                  w = maxDim;
+                } else if (h >= w && h > maxDim) {
+                  w = Math.round((w * maxDim) / h);
+                  h = maxDim;
+                }
+
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const result = {
+                  dataUrl: canvas.toDataURL('image/jpeg', 0.85),
+                  width: w,
+                  height: h,
+                };
+                if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+                resolve(result);
+              } catch {
+                if (onError) onError();
+                else resolve(null);
+              }
+            };
+            img.onerror = () => {
+              if (onError) onError();
+              else resolve(null);
+            };
+            img.src = src;
+          };
+
           const objectUrl = URL.createObjectURL(paymentScreenshot);
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const maxDim = 1200;
-            let w = img.naturalWidth || img.width;
-            let h = img.naturalHeight || img.height;
-
-            if (w > h && w > maxDim) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else if (h >= w && h > maxDim) {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, w, h);
-            ctx.drawImage(img, 0, 0, w, h);
-            URL.revokeObjectURL(objectUrl);
-            resolve({
-              dataUrl: canvas.toDataURL('image/jpeg', 0.85),
-              width: w,
-              height: h,
-            });
-          };
-          img.onerror = () => {
-            URL.revokeObjectURL(objectUrl);
-            resolve(null);
-          };
-          img.src = objectUrl;
+          renderImageToJpeg(objectUrl, {
+            onError: () => {
+              URL.revokeObjectURL(objectUrl);
+              // Fallback to Cloudinary JPEG conversion when browser can't decode HEIC/HEIF locally
+              if (imageUrl && imageUrl.includes('res.cloudinary.com') && imageUrl.includes('/upload/')) {
+                const jpegUrl = imageUrl.replace('/upload/', '/upload/f_jpg,q_85/');
+                renderImageToJpeg(jpegUrl, { useCors: true, onError: () => resolve(null) });
+              } else {
+                resolve(null);
+              }
+            },
+          });
         }),
       ]);
 
@@ -408,7 +506,9 @@ const RegistrationModal = () => {
                 </div>
                 <div className="flex-1 space-y-4 text-slate-300 w-full">
                   <div className="flex flex-col gap-1">
-                    <p className="text-sm text-slate-400">Total Trip Price: <span className="text-white line-through opacity-70 decoration-red-500/50">₹{selectedTrip.price || 'N/A'}</span></p>
+                    {selectedTrip.price && (
+                      <p className="text-sm text-slate-400">Total Trip Price: <span className="text-white line-through opacity-70 decoration-red-500/50">₹{selectedTrip.price}</span></p>
+                    )}
                     <p className="text-sm text-sky-400 font-bold uppercase tracking-wider mt-1">Registration Advance</p>
                     <p className="text-4xl font-black text-white">₹{payableAmount}</p>
                   </div>
@@ -490,6 +590,40 @@ const RegistrationModal = () => {
                   </select>
                 </div>
               </div>
+              <div className="space-y-2">
+                <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Aadhaar ID / Other Valid ID Image *</label>
+                <div className="flex items-center justify-center w-full">
+                  <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-700 border-dashed rounded-lg cursor-pointer bg-slate-950/50 hover:bg-slate-800/50 transition-colors">
+                    <div className="flex flex-col items-center justify-center pt-5 pb-6 px-4 text-center">
+                      <FaCloudUploadAlt className="w-8 h-8 mb-2 text-sky-400" />
+                      <p className="mb-1 text-sm text-slate-300"><span className="font-semibold text-sky-400">Click to upload</span> Aadhaar / Govt / College ID</p>
+                      <p className="text-xs text-slate-500">Supports all image formats: JPG, PNG, HEIC, WEBP, etc. (Max 10MB)</p>
+                    </div>
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.bmp,.tiff,.tif,.gif,.svg,.jfif"
+                      onChange={handleAdharIdChange}
+                    />
+                  </label>
+                </div>
+                {adharIdFile && (
+                  <div className="mt-3 flex flex-col items-center gap-2">
+                    {adharIdPreview && !adharPreviewError ? (
+                      <img
+                        src={adharIdPreview}
+                        alt="ID Preview"
+                        onError={() => setAdharPreviewError(true)}
+                        className="h-32 object-contain rounded-md border border-slate-700"
+                      />
+                    ) : (
+                      <div className="px-4 py-2 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-medium">
+                        Selected: {adharIdFile.name} (Ready to upload)
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Academic / Professional Details */}
@@ -515,9 +649,15 @@ const RegistrationModal = () => {
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Department and Year</label>
-                <input type="text" name="department" value={formData.department} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Computer Science, 3rd Year" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div className="space-y-1">
+                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Department and Year</label>
+                  <input type="text" name="department" value={formData.department} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Computer Science, 3rd Year" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Roll Number</label>
+                  <input type="text" name="roll_number" value={formData.roll_number} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. 21114001" />
+                </div>
               </div>
             </div>
 
@@ -575,17 +715,33 @@ const RegistrationModal = () => {
                 <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Payment Screenshot *</label>
                 <div className="flex items-center justify-center w-full">
                   <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-700 border-dashed rounded-lg cursor-pointer bg-slate-950/50 hover:bg-slate-800/50 transition-colors">
-                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                    <div className="flex flex-col items-center justify-center pt-5 pb-6 px-4 text-center">
                       <FaCloudUploadAlt className="w-8 h-8 mb-2 text-sky-400" />
                       <p className="mb-1 text-sm text-slate-300"><span className="font-semibold text-sky-400">Click to upload</span> or drag and drop</p>
-                      <p className="text-xs text-slate-500">PNG, JPG or JPEG (Max 5MB)</p>
+                      <p className="text-xs text-slate-500">Supports all image formats: JPG, PNG, HEIC, WEBP, etc. (Max 10MB)</p>
                     </div>
-                    <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} required />
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.bmp,.tiff,.tif,.gif,.svg,.jfif"
+                      onChange={handleImageChange}
+                    />
                   </label>
                 </div>
-                {screenshotPreview && (
-                  <div className="mt-4 flex justify-center">
-                    <img src={screenshotPreview} alt="Screenshot Preview" className="h-32 object-contain rounded-md border border-slate-700" />
+                {paymentScreenshot && (
+                  <div className="mt-4 flex flex-col items-center gap-2">
+                    {screenshotPreview && !screenshotPreviewError ? (
+                      <img
+                        src={screenshotPreview}
+                        alt="Screenshot Preview"
+                        onError={() => setScreenshotPreviewError(true)}
+                        className="h-32 object-contain rounded-md border border-slate-700"
+                      />
+                    ) : (
+                      <div className="px-4 py-2 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-medium">
+                        Selected: {paymentScreenshot.name} (Ready to upload)
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

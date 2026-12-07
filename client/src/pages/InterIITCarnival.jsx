@@ -23,21 +23,22 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import MetaData from '../container/MetaData';
 import { SLOGAN } from '../utils/siteInfo';
-
-// Paste the Carnival 2.0 Google Form link here when it is ready.
-// While it is empty, every "Register" button opens WhatsApp with a pre-filled message instead.
-const REGISTRATION_FORM_URL = '';
-
-const whatsappRegisterUrl = `https://wa.me/917747906173?text=${encodeURIComponent(
-  'Hi Suhane Safar! I want to register for Inter IIT Carnival 2.0 (Manali, 22-26 Jan 2027).'
-)}`;
-const registrationLink = REGISTRATION_FORM_URL || whatsappRegisterUrl;
+import { useRegistration } from '../context/RegistrationContext';
 
 const EVENT = {
   name: 'Inter IIT Carnival 2.0',
   dates: '22 - 26 January 2027',
   shortDates: '22 - 26 Jan',
   place: 'Manali, Himachal Pradesh',
+};
+
+const CARNIVAL_TRIP_DATA = {
+  id: '00000000-0000-0000-0000-000000000000',
+  type: 'inter_iit_2.0',
+  title: EVENT.name,
+  duration: '5 Days',
+  startDate: '2027-01-22',
+  endDate: '2027-01-26',
 };
 
 const eventHighlights = [
@@ -148,6 +149,12 @@ const atmospherePoints = [
 ];
 
 const InterIITCarnival = () => {
+  const { openRegistrationModal } = useRegistration();
+
+  const handleRegisterClick = () => {
+    openRegistrationModal(CARNIVAL_TRIP_DATA);
+  };
+
   return (
     <div className="min-h-screen bg-[#f4f8ff] text-slate-900">
       <MetaData
@@ -199,15 +206,14 @@ const InterIITCarnival = () => {
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <a
-                  href={registrationLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-600 via-indigo-600 to-sky-700 px-7 py-4 text-sm font-bold text-white shadow-[0_18px_50px_rgba(37,99,235,0.28)] transition-transform duration-300 hover:-translate-y-1"
+                <button
+                  type="button"
+                  onClick={handleRegisterClick}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-600 via-indigo-600 to-sky-700 px-7 py-4 text-sm font-bold text-white shadow-[0_18px_50px_rgba(37,99,235,0.28)] transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
                 >
                   Register Now
                   <FaArrowRight />
-                </a>
+                </button>
                 <a
                   href="#itinerary"
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white/80 px-7 py-4 text-sm font-bold text-slate-900 shadow-[0_14px_40px_rgba(15,23,42,0.08)] backdrop-blur transition-transform duration-300 hover:-translate-y-1"
@@ -475,15 +481,14 @@ const InterIITCarnival = () => {
                 </p>
 
                 <div className="mt-8 flex flex-col gap-4">
-                  <a
-                    href={registrationLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-4 text-sm font-bold text-white transition-transform duration-300 hover:-translate-y-1"
+                  <button
+                    type="button"
+                    onClick={handleRegisterClick}
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-4 text-sm font-bold text-white transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
                   >
                     Register for Carnival 2.0
                     <FaArrowRight />
-                  </a>
+                  </button>
                   <a
                     href="https://www.instagram.com/suhane__safar/"
                     target="_blank"
@@ -551,15 +556,14 @@ const InterIITCarnival = () => {
                 </p>
               </div>
               <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
-                <a
-                  href={registrationLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-8 py-4 text-sm font-bold text-white"
+                <button
+                  type="button"
+                  onClick={handleRegisterClick}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-8 py-4 text-sm font-bold text-white transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
                 >
                   Register for the Carnival
                   <FaArrowRight />
-                </a>
+                </button>
                 <a
                   href="https://www.instagram.com/suhane__safar/"
                   target="_blank"
