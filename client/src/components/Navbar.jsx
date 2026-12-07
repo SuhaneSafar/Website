@@ -11,6 +11,12 @@ const Navbar = () => {
   const [user, setUser] = useState(null);
   const [isRegistrationsModalOpen, setIsRegistrationsModalOpen] = useState(false);
   const [unseenRegistrationsCount, setUnseenRegistrationsCount] = useState(0);
+  const [modalLastViewedAt, setModalLastViewedAt] = useState(null);
+  const isRegistrationsModalOpenRef = React.useRef(false);
+
+  useEffect(() => {
+    isRegistrationsModalOpenRef.current = isRegistrationsModalOpen;
+  }, [isRegistrationsModalOpen]);
 
   useEffect(() => {
     // Check for active session upon mount
@@ -33,11 +39,17 @@ const Navbar = () => {
     if (!user) return;
 
     const fetchInitialUnseen = async () => {
-      const lastViewed = localStorage.getItem('lastViewedRegistrations') || new Date(0).toISOString();
+      const storedLastViewed = localStorage.getItem('lastViewedRegistrations');
+      if (!storedLastViewed) {
+        localStorage.setItem('lastViewedRegistrations', new Date().toISOString());
+        setUnseenRegistrationsCount(0);
+        return;
+      }
+
       const { count, error } = await supabase
         .from('registrations')
         .select('*', { count: 'exact', head: true })
-        .gt('created_at', lastViewed);
+        .gt('created_at', storedLastViewed);
 
       if (!error) setUnseenRegistrationsCount(count || 0);
     };
@@ -46,9 +58,10 @@ const Navbar = () => {
 
     const channel = supabase
       .channel('registrations-changes')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'registrations' }, (payload) => {
-        setUnseenRegistrationsCount(prev => prev + 1);
-        // Play a subtle notification sound if you like, or just toast
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'registrations' }, () => {
+        if (!isRegistrationsModalOpenRef.current) {
+          setUnseenRegistrationsCount(prev => prev + 1);
+        }
         toast('New Registration Arrived!', { icon: '🎒', position: 'top-right' });
       })
       .subscribe();
@@ -59,8 +72,16 @@ const Navbar = () => {
   }, [user]);
 
   const handleOpenRegistrations = () => {
+    const previousViewedAt = localStorage.getItem('lastViewedRegistrations') || new Date().toISOString();
+    setModalLastViewedAt(previousViewedAt);
     setIsRegistrationsModalOpen(true);
     setUnseenRegistrationsCount(0);
+    localStorage.setItem('lastViewedRegistrations', new Date().toISOString());
+  };
+
+  const handleCloseRegistrations = () => {
+    setIsRegistrationsModalOpen(false);
+    setModalLastViewedAt(null);
     localStorage.setItem('lastViewedRegistrations', new Date().toISOString());
   };
 
@@ -357,7 +378,8 @@ const Navbar = () => {
       {user && (
         <RegistrationsAdminModal 
           isOpen={isRegistrationsModalOpen} 
-          onClose={() => setIsRegistrationsModalOpen(false)} 
+          onClose={handleCloseRegistrations}
+          lastViewedAt={modalLastViewedAt}
         />
       )}
     </>

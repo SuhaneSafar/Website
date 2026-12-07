@@ -54,12 +54,19 @@ const getTripTypeBadgeClass = (tripType) => {
 const sanitizeFileName = (value) =>
   (value || 'Registration').toString().trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
 
-const escapeCsvCell = (value) => {
+const escapeCsvCell = (value, { preserveDigits = false } = {}) => {
   const str = value == null ? '' : String(value);
+  const trimmed = str.trim();
+  // Prevent Excel from converting long numeric IDs/phones (e.g. UPI Ref No) into scientific notation (2.34E+13)
+  if (preserveDigits && /^(?:\d{10,}|0\d+)$/.test(trimmed)) {
+    return `"=""${trimmed}"""`;
+  }
   // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
   const safeStr = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
   return `"${safeStr.replace(/"/g, '""')}"`;
 };
+
+const DIGIT_PRESERVED_CSV_INDICES = new Set([11, 12, 16, 20]);
 
 const getJpegForPdfUrl = (url) => {
   if (!url) return '';
@@ -126,7 +133,7 @@ const loadImageForPdf = (src, { isLogo = false, timeoutMs = 10000 } = {}) =>
     img.src = src;
   });
 
-const RegistrationsAdminModal = ({ isOpen, onClose }) => {
+const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
   const [registrations, setRegistrations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
@@ -538,7 +545,16 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
 
     const csvContent =
       '\uFEFF' +
-      [headers, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
+      [
+        headers.map((h) => escapeCsvCell(h)).join(','),
+        ...rows.map((row) =>
+          row
+            .map((cell, idx) =>
+              escapeCsvCell(cell, { preserveDigits: DIGIT_PRESERVED_CSV_INDICES.has(idx) })
+            )
+            .join(',')
+        ),
+      ].join('\r\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -576,6 +592,16 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
     return url;
   };
 
+  const isNewRegistration = (reg) => {
+    if (!lastViewedAt || !reg?.created_at) return false;
+    const createdMs = new Date(reg.created_at).getTime();
+    const lastViewedMs = new Date(lastViewedAt).getTime();
+    if (Number.isNaN(createdMs) || Number.isNaN(lastViewedMs)) return false;
+    return createdMs > lastViewedMs;
+  };
+
+  const newRegistrationsCount = registrations.filter(isNewRegistration).length;
+
   if (!isOpen) return null;
 
   return (
@@ -593,7 +619,22 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
             <h2 className="text-2xl font-bold bg-gradient-to-r from-white to-sky-300 bg-clip-text text-transparent">
               All Registrations
             </h2>
-            <p className="text-sky-400 text-sm font-medium mt-1">Total Registrations: {registrations.length}</p>
+            <p className="text-sky-400 text-sm font-medium mt-1 flex items-center gap-3">
+              {newRegistrationsCount > 0 ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    New Registrations: {newRegistrationsCount}
+                  </span>
+                  <span className="text-slate-400">Total: {registrations.length}</span>
+                </>
+              ) : (
+                <span>Total Registrations: {registrations.length}</span>
+              )}
+            </p>
           </div>
           <div className="flex gap-3 sm:gap-4 items-center">
             {registrations.length > 0 && (
@@ -633,15 +674,35 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {registrations.map((reg) => (
-                <div key={reg.id} className="bg-slate-800/50 border border-slate-700 hover:border-sky-500/50 rounded-xl p-5 flex flex-col transition-colors">
+              {registrations.map((reg) => {
+                const isNew = isNewRegistration(reg);
+                return (
+                <div
+                  key={reg.id}
+                  className={`bg-slate-800/50 border rounded-xl p-5 flex flex-col transition-colors ${
+                    isNew
+                      ? 'border-emerald-400/70 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+                      : 'border-slate-700 hover:border-sky-500/50'
+                  }`}
+                >
 
                   {/* Trip Header */}
                   <div className="flex justify-between items-start mb-3 border-b border-slate-700/50 pb-3">
                     <div>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${getTripTypeBadgeClass(reg.trip_type)}`}>
-                        {reg.trip_type}
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${getTripTypeBadgeClass(reg.trip_type)}`}>
+                          {reg.trip_type}
+                        </span>
+                        {isNew && (
+                          <span className="relative inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md animate-pulse">
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90"></span>
+                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
+                            </span>
+                            NEW
+                          </span>
+                        )}
+                      </div>
                       <h3 className="text-lg font-bold text-white mt-1 leading-tight">{reg.trip_title}</h3>
                       <p className="text-xs text-slate-400 mt-0.5">Registered: {formatDateIST(reg.created_at)}</p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-sky-300 mt-1.5">
@@ -749,7 +810,8 @@ const RegistrationsAdminModal = ({ isOpen, onClose }) => {
                   </div>
 
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
