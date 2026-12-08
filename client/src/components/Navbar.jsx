@@ -146,8 +146,8 @@ const Navbar = () => {
             {/* Enhanced NEW Badge with glow effect */}
             <div className="absolute -top-2 -right-2 z-30">
               <div className="relative">
-                <div className="absolute inset-0 bg-red-500 rounded-full blur-md opacity-60 animate-pulse"></div>
-                <div className="relative bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 text-white text-xs font-black px-2 py-1 rounded-full shadow-xl border border-white/50 animate-bounce">
+                <div className="absolute inset-0 bg-sky-400 rounded-full blur-md opacity-60 animate-pulse"></div>
+                <div className="relative bg-gradient-to-r from-sky-500 via-blue-500 to-blue-600 text-white text-xs font-black px-2 py-1 rounded-full shadow-xl border border-white/50 animate-bounce">
                   NEW
                 </div>
               </div>
@@ -279,8 +279,8 @@ const Navbar = () => {
             {/* Enhanced NEW Badge for Mobile */}
             <div className="absolute -top-3 -right-3 z-30">
               <div className="relative">
-                <div className="absolute inset-0 bg-red-500 rounded-full blur-lg opacity-60 animate-pulse"></div>
-                <div className="relative bg-gradient-to-r from-red-500 via-orange-500 to-yellow-500 text-white text-xs font-black px-3 py-1 rounded-full shadow-xl border border-white/50 animate-bounce">
+                <div className="absolute inset-0 bg-sky-400 rounded-full blur-lg opacity-60 animate-pulse"></div>
+                <div className="relative bg-gradient-to-r from-sky-500 via-blue-500 to-blue-600 text-white text-xs font-black px-3 py-1 rounded-full shadow-xl border border-white/50 animate-bounce">
                   NEW
                 </div>
               </div>

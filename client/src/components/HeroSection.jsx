@@ -100,8 +100,8 @@ const HeroSection = () => {
             {/* Glowing Blinking NEW badge */}
             <div className="absolute -top-3 -right-2 sm:-right-4 z-50">
               <div className="relative flex items-center justify-center">
-                <div className="absolute inset-0 bg-red-500 rounded-full animate-ping opacity-60"></div>
-                <div className="relative bg-gradient-to-r from-red-500 via-orange-500 to-red-600 text-white text-[10px] sm:text-[11px] font-black px-2.5 py-0.5 rounded-full animate-bounce shadow-[0_0_15px_rgba(239,68,68,0.9)] border border-white/50 tracking-wider">
+                <div className="absolute inset-0 bg-sky-400 rounded-full animate-ping opacity-60"></div>
+                <div className="relative bg-gradient-to-r from-sky-500 via-blue-500 to-blue-600 text-white text-[10px] sm:text-[11px] font-black px-2.5 py-0.5 rounded-full animate-bounce shadow-[0_0_15px_rgba(37,99,235,0.9)] border border-white/50 tracking-wider">
                   NEW
                 </div>
               </div>
