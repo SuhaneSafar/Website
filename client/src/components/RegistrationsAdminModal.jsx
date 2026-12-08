@@ -8,6 +8,7 @@ import {
   fetchAdventures,
   fetchCommunityTrips,
 } from '../api/events';
+import { getBrowserSafeImageUrl, getPdfSafeImageUrl } from '../api/cloudinary';
 import {
   FaTimes,
   FaTrash,
@@ -67,14 +68,6 @@ const escapeCsvCell = (value, { preserveDigits = false } = {}) => {
 };
 
 const DIGIT_PRESERVED_CSV_INDICES = new Set([11, 12, 16, 20]);
-
-const getJpegForPdfUrl = (url) => {
-  if (!url) return '';
-  if (url.includes('res.cloudinary.com') && url.includes('/upload/')) {
-    return url.replace('/upload/', '/upload/f_jpg,q_85/');
-  }
-  return url;
-};
 
 const loadImageForPdf = (src, { isLogo = false, timeoutMs = 10000 } = {}) =>
   new Promise((resolve) => {
@@ -326,8 +319,8 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         import('jspdf'),
         import('jspdf-autotable'),
         loadImageForPdf('/image.png', { isLogo: true }),
-        loadImageForPdf(getJpegForPdfUrl(reg.payment_screenshot)),
-        loadImageForPdf(getJpegForPdfUrl(reg.adhar_id)),
+        loadImageForPdf(getPdfSafeImageUrl(reg.payment_screenshot)),
+        loadImageForPdf(getPdfSafeImageUrl(reg.adhar_id)),
       ]);
 
       const doc = new jsPDF();
@@ -582,14 +575,6 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
     const parsed = new Date(dateString);
     if (Number.isNaN(parsed.getTime())) return 'TBA';
     return tripDateFormatter.format(parsed);
-  };
-
-  const getDisplayImageUrl = (url) => {
-    if (!url) return '';
-    if (url.includes('res.cloudinary.com') && url.includes('/upload/') && !url.includes('/upload/f_auto')) {
-      return url.replace('/upload/', '/upload/f_auto,q_auto/');
-    }
-    return url;
   };
 
   const isNewRegistration = (reg) => {
@@ -1002,7 +987,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
               </div>
             </div>
             <img
-              src={getDisplayImageUrl(selectedImage.url)}
+              src={getBrowserSafeImageUrl(selectedImage.url, { width: 1400 })}
               alt={selectedImage.title}
               className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl border border-white/10"
             />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { uploadImageToCloudinary } from '../api/cloudinary';
+import { uploadImageToCloudinary, ACCEPTED_IMAGE_FORMATS, validateImageFile } from '../api/cloudinary';
 import { addCommunityTrip, updateCommunityTrip } from '../api/events';
 
 const CommunityTripFormModal = ({ isOpen, onClose, initialData, onSuccess }) => {
@@ -180,7 +180,22 @@ const CommunityTripFormModal = ({ isOpen, onClose, initialData, onSuccess }) => 
             {/* Main Image */}
             <div className="bg-slate-800/40 p-4 rounded-xl border border-white/5 space-y-1 mt-4">
               <label className="text-slate-300 text-xs font-bold">Trip Image {initialData && '(Leave empty to keep current)'}</label>
-              <input type="file" accept="image/*" onChange={(e) => setMainImageFile(e.target.files[0])} className="w-full text-slate-400 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30" />
+              <input
+                type="file"
+                accept={ACCEPTED_IMAGE_FORMATS}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const { valid, error } = validateImageFile(file, { maxMb: 15, label: 'Trip image' });
+                  if (!valid) {
+                    toast.error(error);
+                    e.target.value = '';
+                    return;
+                  }
+                  setMainImageFile(file);
+                }}
+                className="w-full text-slate-400 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30"
+              />
               {mainImagePreview && !mainImageFile && (
                 <div className="text-xs text-sky-400 mt-1 truncate">Current: {mainImagePreview}</div>
               )}

@@ -42,9 +42,9 @@ const HeroSection = () => {
     >
       {/* Background with Primary Theme */}
       <div className="absolute inset-0">
-        {/* Background Image with Parallax Effect */}
+        {/* Background Image */}
         <div
-          className="absolute inset-0 bg-cover bg-center bg-scroll lg:bg-fixed bg-no-repeat transform scale-105"
+          className="absolute inset-0 bg-cover bg-center bg-scroll bg-no-repeat transform scale-105"
           style={{
             backgroundImage: "url('/Images/hero-bg.jpg')",
           }}

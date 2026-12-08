@@ -2,7 +2,12 @@ import React, { useState, useRef, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useRegistration } from '../context/RegistrationContext';
 import { submitRegistration } from '../api/events';
-import { uploadImageToCloudinary } from '../api/cloudinary';
+import {
+  uploadImageToCloudinary,
+  ACCEPTED_IMAGE_FORMATS,
+  validateImageFile,
+  getPdfSafeImageUrl,
+} from '../api/cloudinary';
 import { FaTimes, FaCloudUploadAlt, FaQrcode, FaRegCopy, FaCheck } from 'react-icons/fa';
 
 // UPI and QR CODE
@@ -83,16 +88,9 @@ const RegistrationModal = () => {
 
   const handleImageFileSelect = (file, { maxMb = 10, label = 'Image', onSelect, onPreview, onPreviewError }) => {
     if (!file) return;
-    const isImageFile =
-      file.type.startsWith('image/') ||
-      /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|avif|svg|jfif|ico)$/i.test(file.name);
-
-    if (!isImageFile) {
-      toast.error(`Please upload a valid ${label} file (JPG, PNG, HEIC, WEBP, etc.)`);
-      return;
-    }
-    if (file.size > maxMb * 1024 * 1024) {
-      toast.error(`${label} must be less than ${maxMb}MB`);
+    const { valid, error } = validateImageFile(file, { maxMb, label });
+    if (!valid) {
+      toast.error(error);
       return;
     }
 
@@ -436,8 +434,8 @@ const RegistrationModal = () => {
             onError: () => {
               URL.revokeObjectURL(objectUrl);
               // Fallback to Cloudinary JPEG conversion when browser can't decode HEIC/HEIF locally
-              if (imageUrl && imageUrl.includes('res.cloudinary.com') && imageUrl.includes('/upload/')) {
-                const jpegUrl = imageUrl.replace('/upload/', '/upload/f_jpg,q_85/');
+              const jpegUrl = getPdfSafeImageUrl(imageUrl);
+              if (jpegUrl && jpegUrl !== imageUrl) {
                 renderImageToJpeg(jpegUrl, { useCors: true, onError: () => resolve(null) });
               } else {
                 resolve(null);
@@ -602,7 +600,7 @@ const RegistrationModal = () => {
                     <input
                       type="file"
                       className="hidden"
-                      accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.bmp,.tiff,.tif,.gif,.svg,.jfif"
+                      accept={ACCEPTED_IMAGE_FORMATS}
                       onChange={handleAdharIdChange}
                     />
                   </label>
@@ -723,7 +721,7 @@ const RegistrationModal = () => {
                     <input
                       type="file"
                       className="hidden"
-                      accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.bmp,.tiff,.tif,.gif,.svg,.jfif"
+                      accept={ACCEPTED_IMAGE_FORMATS}
                       onChange={handleImageChange}
                     />
                   </label>

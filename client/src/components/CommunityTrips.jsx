@@ -5,6 +5,7 @@ import { FaCar, FaChevronLeft, FaChevronRight, FaMapMarkerAlt, FaClock, FaTimesC
 
 import { supabase } from '../supabaseClient';
 import { fetchCommunityTrips, deleteCommunityTrip } from '../api/events';
+import { getBrowserSafeImageUrl } from '../api/cloudinary';
 import CommunityTripFormModal from './CommunityTripFormModal';
 import { useRegistration } from '../context/RegistrationContext';
 import toast from 'react-hot-toast';
@@ -14,6 +15,11 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 import 'swiper/css/effect-cards';
+
+const BG_DOTS = Array.from({ length: 18 }, (_, i) => ({
+  left: `${(i * 41 + 7) % 100}%`,
+  top: `${(i * 59 + 13) % 100}%`,
+}));
 
 const CommunityTrips = () => {
   const { openRegistrationModal } = useRegistration();
@@ -98,17 +104,13 @@ const CommunityTrips = () => {
   return (
     <section className="relative bg-gradient-to-br from-slate-900 via-sky-900 to-slate-900 py-20 px-4 mx-4 sm:mx-8 mt-16 overflow-hidden rounded-3xl" id="community-trips">
       {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-10">
+      <div className="absolute inset-0 opacity-10 pointer-events-none">
         <div className="absolute inset-0">
-          {[...Array(30)].map((_, i) => (
+          {BG_DOTS.map((style, i) => (
             <div
               key={i}
               className="absolute w-1 h-1 bg-white rounded-full opacity-20"
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
-                animationDelay: `${Math.random() * 3}s`,
-              }}
+              style={style}
             ></div>
           ))}
         </div>
@@ -186,8 +188,10 @@ const CommunityTrips = () => {
               <div className="relative bg-black rounded-3xl overflow-hidden shadow-2xl hover:shadow-3xl transition-all duration-500 min-h-[420px] group transform hover:scale-105">
                 {/* Background Image with overlay */}
                 <img
-                  src={trip.image}
+                  src={getBrowserSafeImageUrl(trip.image, { width: 800 })}
                   alt={trip.title}
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover object-center z-0 group-hover:scale-110 transition-transform duration-700"
                 />
 

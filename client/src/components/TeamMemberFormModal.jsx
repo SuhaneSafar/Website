@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { uploadImageToCloudinary } from '../api/cloudinary';
+import { uploadImageToCloudinary, ACCEPTED_IMAGE_FORMATS, validateImageFile } from '../api/cloudinary';
 import { addTeamMember, updateTeamMember } from '../api/events';
 
 const TeamMemberFormModal = ({ isOpen, onClose, initialData, onSuccess }) => {
@@ -189,7 +189,22 @@ const TeamMemberFormModal = ({ isOpen, onClose, initialData, onSuccess }) => {
 
                 <div className="space-y-1">
                   <label className="text-slate-300 text-xs font-bold">Profile Image</label>
-                  <input type="file" accept="image/*" onChange={(e) => handleMemberChange(index, 'mainImageFile', e.target.files[0])} className="w-full text-slate-400 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30" />
+                  <input
+                    type="file"
+                    accept={ACCEPTED_IMAGE_FORMATS}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const { valid, error } = validateImageFile(file, { maxMb: 15, label: 'Profile image' });
+                      if (!valid) {
+                        toast.error(error);
+                        e.target.value = '';
+                        return;
+                      }
+                      handleMemberChange(index, 'mainImageFile', file);
+                    }}
+                    className="w-full text-slate-400 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30"
+                  />
                   {mem.mainImagePreview && !mem.mainImageFile && (
                     <div className="text-xs text-sky-400 mt-1 truncate">Current: {mem.mainImagePreview}</div>
                   )}

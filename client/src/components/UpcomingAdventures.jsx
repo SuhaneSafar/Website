@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay } from 'swiper/modules';
 import { fetchAdventures, deleteAdventure } from '../api/events';
+import { getBrowserSafeImageUrl } from '../api/cloudinary';
 import { supabase } from '../supabaseClient';
 import AdventureFormModal from './AdventureFormModal';
 import { useRegistration } from '../context/RegistrationContext';
@@ -194,8 +195,10 @@ const UpcomingAdventures = () => {
               >
                 <div className="relative h-72 w-full overflow-hidden">
                   <img
-                    src={event.mainImage}
+                    src={getBrowserSafeImageUrl(event.mainImage, { width: 800 })}
                     alt={event.title}
+                    loading="lazy"
+                    decoding="async"
                     className="object-fill w-full h-full group-hover:scale-110 transition-transform duration-700"
                   />
                   {/* Enhanced gradient overlay */}
@@ -369,8 +372,9 @@ const UpcomingAdventures = () => {
             {/* Modal Header */}
             <div className="relative h-64 md:h-80">
               <img
-                src={selectedEvent.mainImage}
+                src={getBrowserSafeImageUrl(selectedEvent.mainImage, { width: 1200 })}
                 alt={selectedEvent.title}
+                decoding="async"
                 className="object-cover w-full h-full"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
@@ -421,6 +425,7 @@ const UpcomingAdventures = () => {
               </div>
 
               {/* Gallery */}
+              {Array.isArray(selectedEvent.gallery) && selectedEvent.gallery.length > 0 && (
               <div className="mb-8">
                 <h4 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
                   <FaCamera className="text-purple-500" />
@@ -428,10 +433,12 @@ const UpcomingAdventures = () => {
                 </h4>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                   {selectedEvent.gallery.map((img, idx) => (
-                    <div key={idx} className="relative group overflow-hidden rounded-xl">
+                    <div key={idx} className="relative group overflow-hidden rounded-xl bg-slate-100">
                       <img
-                        src={img}
+                        src={getBrowserSafeImageUrl(img, { width: 600 })}
                         alt={`${selectedEvent.title} ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-32 md:h-40 object-cover transition-transform duration-300 group-hover:scale-110"
                       />
                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300"></div>
@@ -439,6 +446,7 @@ const UpcomingAdventures = () => {
                   ))}
                 </div>
               </div>
+              )}
 
               {/* Inclusions & Exclusions */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">

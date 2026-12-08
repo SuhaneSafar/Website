@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 
 import { supabase } from '../supabaseClient';
 import { fetchTeamMembers, deleteTeamMember } from '../api/events';
+import { getBrowserSafeImageUrl } from '../api/cloudinary';
 import TeamMemberFormModal from './TeamMemberFormModal';
 
 // Import Swiper styles
@@ -136,7 +137,7 @@ const TeamMembers = () => {
                             </div>
                           )}
                           <div className="w-64 h-64 sm:w-72 sm:h-72 mb-6 rounded-xl overflow-hidden shrink-0 shadow-inner">
-                            <img src={member.img} alt={member.name} className="w-full h-full object-cover select-none transition-transform duration-500 group-hover:scale-105" />
+                            <img src={getBrowserSafeImageUrl(member.img, { width: 600 })} alt={member.name} loading="lazy" decoding="async" className="w-full h-full object-cover select-none transition-transform duration-500 group-hover:scale-105" />
                           </div>
                           <h3 className="text-base sm:text-lg font-extrabold uppercase text-sky-600">{member.role}</h3>
                           <p className="text-sm sm:text-base font-extrabold mt-1 mb-4 text-slate-800 tracking-wide">{member.name}</p>
@@ -203,7 +204,7 @@ const TeamMembers = () => {
                                   </div>
                                 )}
                                 <div className="w-full aspect-square mb-4 rounded-xl overflow-hidden shrink-0 shadow-sm border-[3px] border-sky-50 bg-slate-100">
-                                  <img src={member.img} alt={member.name} className="w-full h-full object-cover select-none transition-transform duration-500 group-hover:scale-110" />
+                                  <img src={getBrowserSafeImageUrl(member.img, { width: 400 })} alt={member.name} loading="lazy" decoding="async" className="w-full h-full object-cover select-none transition-transform duration-500 group-hover:scale-110" />
                                 </div>
                                 <h4 className="text-[10px] sm:text-xs font-bold uppercase text-sky-600 mb-1 leading-tight">{member.role}</h4>
                                 <p className="text-xs sm:text-sm font-extrabold text-slate-800 tracking-wide leading-tight">{member.name}</p>

@@ -46,6 +46,8 @@ const Amenities = () => (
           <img
             src={img}
             alt={`amenity-${idx}`}
+            loading="lazy"
+            decoding="async"
             className="w-full h-32 sm:h-36 md:h-40 object-cover hover:scale-105 transition-transform duration-300"
           />
         </div>
