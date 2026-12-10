@@ -1,22 +1,36 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import {
   FaArrowRight,
+  FaBus,
   FaCalendarAlt,
   FaCameraRetro,
+  FaCheck,
+  FaCheckCircle,
+  FaChevronLeft,
+  FaChevronRight,
   FaCompass,
+  FaEdit,
   FaFire,
   FaGift,
+  FaGraduationCap,
   FaInstagram,
   FaMapMarkedAlt,
   FaMapMarkerAlt,
   FaMedal,
   FaMusic,
   FaPhoneAlt,
+  FaPlay,
+  FaPlus,
+  FaRegCopy,
   FaRegSnowflake,
-  FaRegStar,
   FaRoute,
+  FaRupeeSign,
+  FaTimes,
+  FaTrash,
   FaTrophy,
   FaUsers,
+  FaVideo,
   FaWhatsapp,
 } from 'react-icons/fa';
 import Navbar from '../components/Navbar';
@@ -24,47 +38,73 @@ import Footer from '../components/Footer';
 import MetaData from '../container/MetaData';
 import { SLOGAN } from '../utils/siteInfo';
 import { useRegistration } from '../context/RegistrationContext';
+import { supabase } from '../supabaseClient';
+import {
+  fetchCarnivalMemories,
+  addCarnivalMemory,
+  updateCarnivalMemory,
+  deleteCarnivalMemory,
+} from '../api/events';
+import {
+  ACCEPTED_IMAGE_FORMATS,
+  ACCEPTED_MEDIA_FORMATS,
+  getBrowserSafeImageUrl,
+  isVideoFile,
+  uploadMediaToCloudinary,
+  validateImageFile,
+} from '../api/cloudinary';
+
+const CARNIVAL_STORAGE_KEY = 'carnival_last_registration';
 
 const EVENT = {
-  name: 'Inter IIT Carnival 2.0',
-  dates: '22 - 26 January 2027',
-  shortDates: '22 - 26 Jan',
+  name: 'Adventure Carnival 2.0 – Manali 2027',
+  shortName: 'Inter IIT Carnival 2.0',
+  dates: '22–26 Jan 2027',
+  deadline: '1st January 2027',
   place: 'Manali, Himachal Pradesh',
+  packagePrice: '7,500',
+  pickupPoints: 'IIT Delhi, IIT Roorkee & Chandigarh',
+  seatLimit: 'Only 20 seats / campus',
+  eligibility: 'IIT, NIT, IIIT & IIM Students Only',
 };
 
 const CARNIVAL_TRIP_DATA = {
   id: '00000000-0000-0000-0000-000000000000',
   type: 'inter_iit_2.0',
-  title: EVENT.name,
+  title: 'Inter IIT Carnival 2.0',
+  price: '7500',
+  pickupDrop: 'IIT Delhi | IIT Roorkee | Chandigarh',
   duration: '5 Days',
   startDate: '2027-01-22',
   endDate: '2027-01-26',
 };
 
 const eventHighlights = [
-  { label: 'Dates', value: EVENT.dates, icon: <FaCalendarAlt /> },
-  { label: 'Destination', value: EVENT.place, icon: <FaMapMarkerAlt /> },
-  { label: 'Format', value: '5 days of snow, games & celebration', icon: <FaTrophy /> },
-  { label: 'Audience', value: 'Students from IITs across India', icon: <FaUsers /> },
+  { label: 'Total Cost', value: `₹${EVENT.packagePrice} / person`, icon: <FaRupeeSign /> },
+  { label: 'Dates & Deadline', value: `${EVENT.dates} • Reg by 1 Jan`, icon: <FaCalendarAlt /> },
+  { label: 'Pickup Points', value: EVENT.pickupPoints, icon: <FaBus /> },
+  { label: 'Eligibility & Limit', value: `${EVENT.eligibility} • ${EVENT.seatLimit}`, icon: <FaGraduationCap /> },
 ];
 
-const destinations = [
-  {
-    title: 'Solang Valley',
-    copy: 'Snow-covered slopes, snow activities and the big outdoor games day of the carnival.',
-  },
-  {
-    title: 'Atal Tunnel & Sissu',
-    copy: 'A drive through the Atal Tunnel to the snowy Lahaul side, road and weather permitting.',
-  },
-  {
-    title: 'Old Manali & Mall Road',
-    copy: 'Cafes, music, local markets and the evening walks Manali is famous for.',
-  },
-  {
-    title: 'Hadimba & Vashisht',
-    copy: 'The cedar-forest Hadimba Temple and the natural hot springs of Vashisht village.',
-  },
+const specialNights = [
+  { title: 'Candlelight Dinner', desc: 'A magical evening under the stars', icon: '🕯️' },
+  { title: 'Bonfire Night', desc: 'Warm vibes, stories & new friendships', icon: '🔥' },
+  { title: 'Jamming Night', desc: 'Music, singing & unlimited fun', icon: '🎸' },
+  { title: 'DJ Night', desc: 'Dance, music & non-stop party', icon: '🎧' },
+];
+
+const manaliSpots = [
+  'Old Manali',
+  'Mall Road',
+  'Manu Temple',
+  'Solang Valley',
+  'Atal Tunnel',
+  'Sissu / Koksar',
+  'Kullu & Kasol',
+  'Anjani Mahadev',
+  'Hadimba Temple',
+  'Beas River & Cafes',
+  'Manikaran Gurudwara',
 ];
 
 const itinerary = [
@@ -72,233 +112,585 @@ const itinerary = [
     day: 'Day 1 · 22 Jan',
     title: 'Arrival in Manali',
     items: [
-      'Arrive in Manali and check in',
-      'Rest and settle in after the journey',
-      'Evening bonfire, ice-breakers and team formation',
+      'Arrive in Manali and hotel check-in',
+      'Rest and freshen up after the overnight journey',
+      'Evening bonfire, ice-breakers & squad formation',
     ],
   },
   {
     day: 'Day 2 · 23 Jan',
-    title: 'Solang Valley snow day',
+    title: 'Solang Valley Snow Day',
     items: [
-      'Full day at Solang Valley',
-      'Optional snow activities such as skiing, snow scooter and paragliding (weather permitting)',
-      'Inter-IIT snow games and team challenges',
-      'Evening open mic, jamming and music night',
+      'Full day at Solang Valley & Anjani Mahadev',
+      'Squad & Solo snow games and team challenges',
+      'Evening open mic, jamming & music night',
     ],
   },
   {
     day: 'Day 3 · 24 Jan',
-    title: 'Atal Tunnel & Sissu',
+    title: 'Atal Tunnel & Sissu / Koksar',
     items: [
-      'Drive through the Atal Tunnel to Sissu, subject to road and weather conditions',
-      'Snow photography and group activities',
-      'Return to Manali for the cultural night and competitions',
+      'Drive through Atal Tunnel to Sissu / Koksar (weather permitting)',
+      'Snow photography & group reels',
+      'Candlelight dinner & DJ night party',
     ],
   },
   {
     day: 'Day 4 · 25 Jan',
-    title: 'Local Manali & closing night',
+    title: 'Local Manali & Grand Finale',
     items: [
-      'Hadimba Temple and Vashisht hot springs',
-      'Old Manali cafes and Mall Road',
-      'Grand finale: group dancing, medal distribution and closing ceremony',
+      'Hadimba Temple, Manu Temple, Old Manali & Beas River cafes',
+      'Mall Road shopping & cultural competitions',
+      'Medal distribution, trophies & closing ceremony',
     ],
   },
   {
     day: 'Day 5 · 26 Jan',
-    title: 'Departure',
-    items: ['Breakfast, check-out and the journey back home with new friends from across the IITs'],
+    title: 'Kullu / Kasol / Manikaran & Return',
+    items: [
+      'Breakfast & check-out from Manali',
+      'En-route visit to Kullu, Kasol & Manikaran Gurudwara',
+      'Journey back home with new campus friends',
+    ],
   },
 ];
 
-const activities = [
+const gameGroups = [
   {
-    title: 'Evening Activities',
-    icon: <FaMusic />,
-    items: ['Bonfire nights', 'Open Mic', 'Singing & Jamming', 'Group Dancing', 'Medal Distribution', 'Closing Ceremony'],
+    title: 'Squad / Group Games',
+    icon: <FaUsers />,
+    items: [
+      'Volleyball',
+      'Group Dance',
+      'Couple Dance',
+      'Musical Chair',
+      'Cup Stacking',
+      'Human-Tic-Tac-Toe',
+      'Head, Shoulder, Knee & Toe',
+    ],
   },
   {
-    title: 'Games & Activities',
+    title: 'Solo Games',
     icon: <FaCompass />,
-    items: ['Snow games & team challenges', 'Inter-IIT competitions', 'Treasure hunt', 'Drawing & Sketching', 'Interactive group fun'],
+    items: [
+      'Singing',
+      'Dancing',
+      'Open Mic',
+      'Push-Up',
+      'Fashion Show',
+      'Drawing & Sketching',
+    ],
   },
 ];
 
-const prizes = [
-  'Cash prizes for game and competition winners',
-  'Overall winner trophy for the champions',
-  'Medals for top performers',
-  'Exclusive Carnival 2.0 T-shirts',
-  'Surprise gifts and goodies',
-  'Participation certificates for all participants',
+const rewards = [
+  { title: '50K Prize Pool', desc: 'Cash prizes & winner rewards' },
+  { title: 'Winner Trophy', desc: 'Overall champions trophy' },
+  { title: 'Medals', desc: 'For top performers' },
+  { title: 'Carnival T-Shirts', desc: 'Exclusive Edition 2.0 tee' },
+  { title: 'Certificates', desc: 'Participation certificates for all' },
+  { title: 'Goodies & Gifts', desc: 'Surprise prizes & giveaways' },
 ];
 
 const contacts = [
-  { name: 'Prakhar', phone: '+91 89294 88460' },
-  { name: 'Randhir', phone: '+91 97889 70763' },
   { name: 'Sutikshan', phone: '+91 93404 58478' },
   { name: 'Ronny', phone: '+91 77479 06173' },
+  { name: 'Carnival Desk', phone: '+91 90797 65817' },
 ];
 
-const atmospherePoints = [
-  'Travel, snow adventure and celebration in one itinerary',
-  'Inter-IIT networking across campuses and backgrounds',
-  'Sightseeing mixed with competitions and cultural nights',
-  'A more social, memory-driven format than a standard trip',
-];
+const readStoredRegistration = () => {
+  try {
+    const raw = localStorage.getItem(CARNIVAL_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const findNightMemory = (memoriesList, nightTitle) => {
+  const target = nightTitle.trim().toLowerCase();
+  return memoriesList.find((m) => {
+    if (m.media_type === 'video' || !m.src) return false;
+    const cap = (m.caption || '').trim().toLowerCase();
+    return (
+      cap === target ||
+      cap.startsWith(`${target} —`) ||
+      cap.startsWith(`${target} -`) ||
+      cap.startsWith(`${target}:`)
+    );
+  });
+};
 
 const InterIITCarnival = () => {
   const { openRegistrationModal } = useRegistration();
+  const [memories, setMemories] = useState([]);
+  const [memoriesLoading, setMemoriesLoading] = useState(true);
+  const [memoryFilter, setMemoryFilter] = useState('all');
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // Admin memory modal state (supports Add + Edit + Special Night card images)
+  const [isMemoryModalOpen, setIsMemoryModalOpen] = useState(false);
+  const [editingMemory, setEditingMemory] = useState(null);
+  const [targetNightTitle, setTargetNightTitle] = useState(null);
+  const [memoryFiles, setMemoryFiles] = useState([]);
+  const [memoryType, setMemoryType] = useState('photo');
+  const [memoryCaption, setMemoryCaption] = useState('');
+  const [isSavingMemory, setIsSavingMemory] = useState(false);
+  const [deletingMemoryId, setDeletingMemoryId] = useState(null);
+
+  // Last registration small summary card
+  const [lastRegistration, setLastRegistration] = useState(readStoredRegistration);
+  const [copiedRegCode, setCopiedRegCode] = useState(false);
+
+  // Floating quick-register CTA widget visibility
+  const [showFloatingRegister, setShowFloatingRegister] = useState(false);
+  const [dismissedFloatingRegister, setDismissedFloatingRegister] = useState(false);
+
+  const loadMemories = async () => {
+    setMemoriesLoading(true);
+    const { memories: dbMemories } = await fetchCarnivalMemories();
+    setMemories(Array.isArray(dbMemories) ? dbMemories : []);
+    setMemoriesLoading(false);
+  };
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setIsAdmin(!!session);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsAdmin(!!session);
+    });
+
+    const handleRegUpdated = (event) => {
+      setLastRegistration(event?.detail || readStoredRegistration());
+    };
+    window.addEventListener('carnival-registration-updated', handleRegUpdated);
+
+    const handleScroll = () => {
+      setShowFloatingRegister(window.scrollY > 360);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    loadMemories();
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener('carnival-registration-updated', handleRegUpdated);
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
+
+  const filteredMemories = memories.filter((item) => {
+    if (memoryFilter === 'all') return true;
+    return item.media_type === memoryFilter;
+  });
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    if (filteredMemories.length === 0) {
+      setLightboxIndex(null);
+      return;
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % filteredMemories.length));
+      }
+      if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + filteredMemories.length) % filteredMemories.length
+        );
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIndex, filteredMemories.length]);
 
   const handleRegisterClick = () => {
     openRegistrationModal(CARNIVAL_TRIP_DATA);
   };
 
+  const openAddMemoryModal = () => {
+    setTargetNightTitle(null);
+    setEditingMemory(null);
+    setMemoryFiles([]);
+    setMemoryType('photo');
+    setMemoryCaption('');
+    setIsMemoryModalOpen(true);
+  };
+
+  const openEditMemoryModal = (e, item) => {
+    e.stopPropagation();
+    setTargetNightTitle(null);
+    setEditingMemory(item);
+    setMemoryFiles([]);
+    setMemoryType(item.media_type || 'photo');
+    setMemoryCaption(item.caption || '');
+    setIsMemoryModalOpen(true);
+  };
+
+  const openNightImageModal = (e, night, existingMemory = null) => {
+    e.stopPropagation();
+    setTargetNightTitle(night.title);
+    setEditingMemory(existingMemory || null);
+    setMemoryFiles([]);
+    setMemoryType('photo');
+    setMemoryCaption(night.title);
+    setIsMemoryModalOpen(true);
+  };
+
+  const closeMemoryModal = () => {
+    if (isSavingMemory) return;
+    setIsMemoryModalOpen(false);
+    setTargetNightTitle(null);
+    setEditingMemory(null);
+    setMemoryFiles([]);
+    setMemoryCaption('');
+  };
+
+  const openLightboxForMemory = (memory) => {
+    if (!memory) return;
+    const filteredIdx = filteredMemories.findIndex((m) => m.id === memory.id);
+    if (filteredIdx !== -1) {
+      setLightboxIndex(filteredIdx);
+      return;
+    }
+    const allIdx = memories.findIndex((m) => m.id === memory.id);
+    if (allIdx !== -1) {
+      setMemoryFilter('all');
+      setLightboxIndex(allIdx);
+    }
+  };
+
+  const handleMemorySubmit = async (e) => {
+    e.preventDefault();
+    if (isSavingMemory) return;
+
+    if (targetNightTitle) {
+      if (!memoryFiles[0]) {
+        toast.error(`Please choose an image for ${targetNightTitle}`);
+        return;
+      }
+      const { valid, error } = validateImageFile(memoryFiles[0], {
+        maxMb: 15,
+        label: `${targetNightTitle} image`,
+      });
+      if (!valid) {
+        toast.error(error);
+        return;
+      }
+    } else if (!editingMemory && memoryFiles.length === 0) {
+      toast.error('Please choose photo(s) or video(s) to upload');
+      return;
+    }
+
+    setIsSavingMemory(true);
+    const loadingToast = toast.loading(editingMemory ? 'Updating memory...' : 'Uploading memory...');
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        toast.error('Admin session expired. Please log in again.', { id: loadingToast });
+        return;
+      }
+
+      if (targetNightTitle) {
+        const uploaded = await uploadMediaToCloudinary(memoryFiles[0], 'carnival_memories');
+        const payload = {
+          media_type: 'photo',
+          src: uploaded.url,
+          caption: targetNightTitle,
+        };
+        const { error } = editingMemory
+          ? await updateCarnivalMemory(editingMemory.id, payload)
+          : await addCarnivalMemory(payload);
+        if (error) throw new Error(error);
+        toast.success(`${targetNightTitle} image saved to memories!`, { id: loadingToast });
+      } else if (editingMemory) {
+        let finalUrl = editingMemory.src;
+        let finalType = memoryType;
+
+        if (memoryFiles[0]) {
+          const uploaded = await uploadMediaToCloudinary(memoryFiles[0], 'carnival_memories');
+          finalUrl = uploaded.url;
+          finalType = uploaded.mediaType || memoryType;
+        }
+
+        const { error } = await updateCarnivalMemory(editingMemory.id, {
+          media_type: finalType,
+          src: finalUrl,
+          caption: memoryCaption.trim() || 'Carnival Memory',
+        });
+        if (error) throw new Error(error);
+        toast.success('Memory updated!', { id: loadingToast });
+      } else {
+        for (let i = 0; i < memoryFiles.length; i += 1) {
+          toast.loading(`Uploading ${i + 1}/${memoryFiles.length}...`, { id: loadingToast });
+          const uploaded = await uploadMediaToCloudinary(memoryFiles[i], 'carnival_memories');
+          const { error } = await addCarnivalMemory({
+            media_type: uploaded.mediaType || memoryType,
+            src: uploaded.url,
+            caption: memoryCaption.trim() || `Carnival Memory ${i + 1}`,
+          });
+          if (error) throw new Error(error);
+        }
+        toast.success(
+          memoryFiles.length > 1 ? `${memoryFiles.length} memories added!` : 'Memory added!',
+          { id: loadingToast }
+        );
+      }
+
+      closeMemoryModal();
+      loadMemories();
+    } catch (err) {
+      toast.error(`Failed: ${err.message}`, { id: loadingToast });
+    } finally {
+      setIsSavingMemory(false);
+    }
+  };
+
+  const handleDeleteMemory = async (e, id) => {
+    e.stopPropagation();
+    if (deletingMemoryId === id) return;
+    if (!window.confirm('Delete this memory?')) return;
+
+    setDeletingMemoryId(id);
+    const loadingToast = toast.loading('Deleting...');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        toast.error('Admin session expired. Please log in again.', { id: loadingToast });
+        return;
+      }
+
+      const { error } = await deleteCarnivalMemory(id);
+      if (error) {
+        toast.error('Failed to delete: ' + error, { id: loadingToast });
+      } else {
+        toast.success('Deleted', { id: loadingToast });
+        setMemories((prev) => prev.filter((item) => item.id !== id));
+      }
+    } finally {
+      setDeletingMemoryId(null);
+    }
+  };
+
+  const handleDismissRegistrationCard = () => {
+    try {
+      localStorage.removeItem(CARNIVAL_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+    setLastRegistration(null);
+  };
+
+  const activeMemory = lightboxIndex !== null ? filteredMemories[lightboxIndex] : null;
+
   return (
     <div className="min-h-screen bg-[#f4f8ff] text-slate-900">
       <MetaData
-        title="Inter IIT Carnival 2.0 | Manali, 22-26 January 2027 | Suhane Safar"
-        description="Inter IIT Carnival 2.0 by Suhane Safar: 5 days of snow, games, competitions and celebration in Manali from 22 to 26 January 2027 for students from IITs across India."
-        keywords="Inter IIT Carnival 2.0, Inter IIT Carnival, Suhane Safar, Manali, Solang Valley, Atal Tunnel, IIT students, winter carnival, January 2027"
+        title="Adventure Carnival 2.0 – Manali 2027 | Inter IIT | Suhane Safar"
+        description="Adventure Carnival 2.0 in Manali (22–26 Jan 2027) at ₹7,500 per person. Exclusively for IIT, NIT, IIIT & IIM students. Limited 20 seats per campus."
+        keywords="Inter IIT Carnival 2.0, Adventure Carnival 2.0, Suhane Safar, Manali 2027, IIT NIT IIIT IIM"
         image="https://suhanesafar.com/Images/manali-main.png"
         url="https://suhanesafar.com/inter-iit-carnival"
       />
       <Navbar />
 
       <main className="overflow-hidden pt-20">
-        {/* Hero */}
-        <section className="relative isolate bg-[radial-gradient(circle_at_top_left,_rgba(186,230,253,0.7),_transparent_35%),radial-gradient(circle_at_top_right,_rgba(199,210,254,0.55),_transparent_30%),linear-gradient(180deg,_#e8f3ff_0%,_#f2f7ff_40%,_#fbfdff_100%)]">
-          <div className="pointer-events-none absolute inset-0 opacity-60">
-            <div className="absolute left-[5%] top-24 h-32 w-32 rounded-full bg-sky-300/30 blur-3xl" />
-            <div className="absolute right-[6%] top-40 h-40 w-40 rounded-full bg-indigo-300/30 blur-3xl" />
-            <div className="absolute bottom-16 left-[15%] h-28 w-28 rounded-full bg-white/80 blur-3xl" />
-          </div>
-
-          <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 sm:py-14 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:px-8 lg:py-20">
-            <div className="min-w-0 max-w-3xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-sky-300/80 bg-white/70 px-4 py-2 text-xs font-semibold text-sky-800 shadow-[0_10px_30px_rgba(14,165,233,0.12)] backdrop-blur sm:text-sm">
+        {/* Compact Hero */}
+        <section className="relative isolate bg-[radial-gradient(circle_at_top_left,_rgba(186,230,253,0.7),_transparent_35%),radial-gradient(circle_at_top_right,_rgba(199,210,254,0.55),_transparent_30%),linear-gradient(180deg,_#e8f3ff_0%,_#f2f7ff_45%,_#fbfdff_100%)]">
+          <div className="relative mx-auto grid max-w-7xl gap-6 px-3 py-6 sm:px-6 sm:py-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10 lg:px-8 lg:py-12 items-start">
+            <div className="min-w-0">
+              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-sky-300/80 bg-white/80 px-3 py-1 text-[11px] font-semibold text-sky-800 shadow-sm sm:text-xs">
                 <FaRegSnowflake className="text-sky-500" />
-                Winter 2027 flagship experience
+                <span>Limited Seats • 20 / Campus • 50K Prize Worth</span>
               </div>
 
-              <h1 className="mt-6 text-4xl font-black uppercase leading-[0.95] tracking-tight text-slate-900 sm:text-6xl lg:text-7xl">
-                Inter IIT
-                <span className="block bg-gradient-to-r from-sky-600 via-indigo-500 to-orange-500 bg-clip-text text-transparent">
-                  Carnival 2.0
+              <h1 className="mt-3 text-2xl font-black uppercase leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+                Adventure Carnival 2.0
+                <span className="block bg-gradient-to-r from-sky-600 via-indigo-500 to-blue-700 bg-clip-text text-transparent">
+                  Manali 2027
                 </span>
               </h1>
 
-              <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-bold text-slate-800 sm:text-xl">
-                <span className="inline-flex items-center gap-2">
-                  <FaCalendarAlt className="text-sky-600" />
-                  {EVENT.dates}
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <FaMapMarkerAlt className="text-orange-500" />
-                  Manali
-                </span>
+              <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-slate-700 sm:text-sm sm:leading-6">
+                5 days of snow adventures, special nights, squad &amp; solo competitions across Manali, Solang &amp; Atal Tunnel — hosted by Suhane Safar.
               </p>
 
-              <p className="mt-5 max-w-2xl text-base leading-7 text-slate-700 sm:text-xl sm:leading-8">
-                The Inter IIT Carnival is back, bigger and in the snow. Five days of travel, adventure, competitions,
-                bonfire nights and campus connections in the mountains of Manali.
-              </p>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handleRegisterClick}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-600 via-indigo-600 to-sky-700 px-7 py-4 text-sm font-bold text-white shadow-[0_18px_50px_rgba(37,99,235,0.28)] transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
+                  className="group relative inline-flex items-center justify-center gap-2.5 overflow-hidden rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 px-5 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-black text-white shadow-[0_10px_28px_-6px_rgba(2,132,199,0.7)] ring-2 ring-sky-300/60 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-6px_rgba(37,99,235,0.85)] active:scale-[0.98] cursor-pointer"
                 >
-                  Register Now
-                  <FaArrowRight />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-carnival-shine"
+                  />
+                  <span className="relative flex h-2 w-2 shrink-0">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-85" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
+                  </span>
+                  <span className="relative">Register Now</span>
+
+                  <FaArrowRight size={12} className="relative transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
                 <a
                   href="#itinerary"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white/80 px-7 py-4 text-sm font-bold text-slate-900 shadow-[0_14px_40px_rgba(15,23,42,0.08)] backdrop-blur transition-transform duration-300 hover:-translate-y-1"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white/90 px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-900 shadow-sm hover:bg-white"
                 >
-                  Explore Itinerary
-                  <FaRoute />
+                  Itinerary
+                  <FaRoute size={12} />
+                </a>
+                <a
+                  href="#carnival-memories"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-sky-200 bg-sky-50/90 px-4 py-2.5 text-xs sm:text-sm font-bold text-sky-800 hover:bg-sky-100"
+                >
+                  Memories
+                  <FaCameraRetro size={12} />
                 </a>
               </div>
 
-              <div className="mt-10 grid gap-4 sm:grid-cols-2">
+              {/* 2-col mobile grid of single-source key event details */}
+              <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3">
                 {eventHighlights.map((item) => (
                   <div
                     key={item.label}
-                    className="rounded-3xl border border-white/80 bg-white/75 p-5 shadow-[0_20px_60px_rgba(148,163,184,0.14)] backdrop-blur"
+                    className="rounded-2xl border border-white/90 bg-white/80 p-3 sm:p-4 shadow-sm"
                   >
-                    <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-indigo-100 text-lg text-sky-700">
+                    <div className="mb-1.5 inline-flex h-8 w-8 items-center justify-center rounded-xl bg-sky-100 text-sm text-sky-700">
                       {item.icon}
                     </div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 sm:text-sm">{item.label}</p>
-                    <p className="mt-2 text-lg font-bold text-slate-900">{item.value}</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
+                      {item.label}
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-slate-900 sm:text-sm leading-snug">
+                      {item.value}
+                    </p>
                   </div>
                 ))}
               </div>
+
+              {/* Small Card of Registration Details after user registers */}
+              {lastRegistration && (
+                <div className="mt-4 rounded-2xl border border-emerald-300 bg-emerald-50/95 p-3.5 sm:p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FaCheckCircle className="text-emerald-600 shrink-0" />
+                      <div>
+                        <p className="text-xs font-black text-emerald-900 sm:text-sm">
+                          Your Registration Submitted
+                        </p>
+                        <p className="text-[11px] text-emerald-700">
+                          Status: <span className="font-bold uppercase">{lastRegistration.payment_status || 'pending'}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDismissRegistrationCard}
+                      className="text-emerald-700 hover:text-emerald-950 p-1"
+                      title="Dismiss"
+                    >
+                      <FaTimes size={13} />
+                    </button>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-white/80 p-2.5 text-[11px] sm:text-xs border border-emerald-200/70">
+                    <div className="col-span-2 flex items-center justify-between border-b border-emerald-100 pb-1.5">
+                      <span className="text-slate-500 font-semibold">Reg ID:</span>
+                      <span className="inline-flex items-center gap-1.5 font-mono font-black text-sky-700">
+                        {lastRegistration.registration_code}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(lastRegistration.registration_code || '');
+                            setCopiedRegCode(true);
+                            toast.success('Registration ID copied!');
+                            setTimeout(() => setCopiedRegCode(false), 1800);
+                          }}
+                          className="text-slate-500 hover:text-sky-700"
+                          title="Copy Registration ID"
+                        >
+                          {copiedRegCode ? <FaCheck className="text-emerald-600" size={11} /> : <FaRegCopy size={11} />}
+                        </button>
+                      </span>
+                    </div>
+                    <div className="truncate text-slate-600">
+                      Name: <span className="font-semibold text-slate-900">{lastRegistration.name}</span>
+                    </div>
+                    <div className="truncate text-slate-600">
+                      Pickup: <span className="font-semibold text-slate-900">{lastRegistration.pickup_drop}</span>
+                    </div>
+                    <div className="truncate text-slate-600">
+                      Campus: <span className="font-semibold text-slate-900">{lastRegistration.campus_name || lastRegistration.institution}</span>
+                    </div>
+                    <div className="truncate text-slate-600">
+                      Txn: <span className="font-mono font-semibold text-slate-900">{lastRegistration.transaction_no}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
+            {/* Compact Right Visual Card (no redundant date/price spam) */}
             <div className="relative min-w-0">
-              <div className="absolute -left-6 top-10 hidden h-28 w-28 rounded-full border-2 border-dashed border-sky-300 lg:block" />
-              <div className="absolute -right-4 bottom-10 hidden h-24 w-24 rounded-full bg-indigo-200/40 blur-2xl lg:block" />
-
-              <div className="relative rounded-[28px] border border-white/70 bg-[linear-gradient(180deg,rgba(12,31,64,0.96),rgba(28,54,103,0.96))] p-3 shadow-[0_28px_90px_rgba(15,23,42,0.35)] sm:rounded-[32px] sm:p-4">
-                <div className="relative overflow-hidden rounded-[22px] border border-white/10 text-white sm:rounded-[24px]">
+              <div className="rounded-2xl border border-white/70 bg-[linear-gradient(180deg,rgba(12,31,64,0.96),rgba(28,54,103,0.96))] p-2.5 shadow-xl sm:rounded-3xl sm:p-3">
+                <div className="overflow-hidden rounded-xl border border-white/10 text-white sm:rounded-2xl">
                   <div className="relative">
                     <img
                       src="/Images/manali-main.png"
-                      alt="Mall Road, Manali in winter"
+                      alt="Manali Winter Carnival"
                       width="491"
                       height="558"
                       fetchpriority="high"
-                      className="h-56 w-full object-cover sm:h-72"
+                      className="h-44 w-full object-cover sm:h-56"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0c1f40] via-[#0c1f40]/30 to-transparent" />
-                    <div className="absolute left-4 top-4 rounded-full border border-white/30 bg-black/30 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-white backdrop-blur sm:text-xs">
-                      Winter 2027
+                    <div className="absolute left-3 top-3 rounded-full border border-white/30 bg-black/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                      {SLOGAN}
                     </div>
                   </div>
 
-                  <div className="p-5 sm:p-6">
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-sky-200">Suhane Safar</p>
-                    <p className="mt-2 text-xl font-black uppercase leading-tight sm:text-2xl">{SLOGAN}</p>
-
-                    <div className="mt-6">
-                      <p className="text-sm font-semibold uppercase tracking-[0.25em] text-sky-200">Route</p>
-                      <p className="mt-3 text-2xl font-black leading-tight text-white sm:text-3xl">
-                        Manali
-                        <span className="text-sky-300"> • </span>
-                        Solang
-                        <span className="text-sky-300"> • </span>
-                        Sissu
+                  <div className="p-4 space-y-3">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-widest text-sky-300">Circuit</p>
+                      <p className="mt-1 text-base font-black text-white sm:text-xl">
+                        Manali • Solang • Atal Tunnel • Sissu • Kasol
                       </p>
                     </div>
 
-                    <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-                      <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-100 sm:text-xs">Trip Window</p>
-                        <p className="mt-2 text-lg font-bold sm:text-2xl">{EVENT.shortDates}</p>
+                    <button
+                      type="button"
+                      onClick={handleRegisterClick}
+                      className="group relative w-full overflow-hidden rounded-xl border border-sky-200/50 bg-gradient-to-r from-sky-400 via-cyan-300 to-indigo-400 p-3.5 text-left text-slate-950 shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-carnival-shine"
+                      />
+                      <div className="relative flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-900/80">
+                          50K Prize Worth • 5 Days / 4 Nights
+                        </p>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                          Join <FaArrowRight size={8} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+                        </span>
                       </div>
-                      <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-100 sm:text-xs">Duration</p>
-                        <p className="mt-2 text-lg font-bold sm:text-2xl">5 Days</p>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 rounded-3xl border border-sky-300/30 bg-gradient-to-r from-sky-400 to-indigo-400 p-5 text-slate-950">
-                      <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-900/70">Seats are limited</p>
-                      <p className="mt-2 text-2xl font-black sm:text-3xl">Registrations open</p>
-                      <p className="mt-2 text-sm font-medium text-slate-900/75">
-                        Message us to block your seat. Pricing and details are shared on registration.
+                      <p className="relative mt-0.5 text-lg font-black sm:text-xl">Registrations Open</p>
+                      <p className="relative mt-0.5 text-xs font-medium text-slate-900/85">
+                        Book with ₹2,000 advance • Instant Registration ID &amp; PDF receipt
                       </p>
-                    </div>
+                    </button>
 
-                    <div className="mt-6 flex flex-wrap gap-2 text-sm text-slate-200 sm:gap-3">
-                      <span className="rounded-full border border-white/15 bg-white/10 px-4 py-2">Snow</span>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-4 py-2">Competitions</span>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-4 py-2">Networking</span>
-                      <span className="rounded-full border border-white/15 bg-white/10 px-4 py-2">Celebration</span>
+                    <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-200">
+                      {['Snow Games', 'Special Nights', '11+ Spots', 'Inter-Campus'].map((tag) => (
+                        <span key={tag} className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1">
+                          {tag}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -307,272 +699,383 @@ const InterIITCarnival = () => {
           </div>
         </section>
 
-        {/* About + destinations */}
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
-          <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-            <div className="rounded-[28px] border border-sky-100 bg-white p-6 shadow-[0_20px_70px_rgba(14,165,233,0.09)] sm:rounded-[32px] sm:p-8">
-              <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-800">
-                <FaRegStar />
-                What this event is
-              </div>
-              <h2 className="mt-5 text-2xl font-black text-slate-900 sm:text-4xl">
-                A travel-first inter-IIT experience, now in the snow
-              </h2>
-              <p className="mt-5 text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">
-                Inter IIT Carnival is Suhane Safar&apos;s flagship event, bringing students from IITs together for a mix
-                of sightseeing, competitions, entertainment and community. For the second edition we are heading to
-                Manali in peak winter, with snow days, bonfire nights and a grand closing ceremony.
-              </p>
-              <div className="mt-8 grid gap-3 sm:gap-4">
-                {atmospherePoints.map((point) => (
-                  <div key={point} className="flex items-start gap-4 rounded-2xl bg-slate-50 p-4">
-                    <div className="mt-1.5 h-3 w-3 shrink-0 rounded-full bg-gradient-to-r from-sky-500 to-indigo-400" />
-                    <p className="text-base font-medium text-slate-700">{point}</p>
-                  </div>
-                ))}
+        {/* Special Nights + Must-Visit Manali Spots */}
+        <section className="mx-auto max-w-7xl px-3 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-8">
+          {/* Special Nights */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Evenings &amp; Party</p>
+                <h2 className="text-xl font-black text-slate-900 sm:text-2xl">Special Nights</h2>
               </div>
             </div>
-
-            <div className="rounded-[28px] border border-indigo-100 bg-[linear-gradient(135deg,#eaf4ff_0%,#f1f0ff_48%,#fff6ec_100%)] p-6 shadow-[0_20px_70px_rgba(99,102,241,0.09)] sm:rounded-[32px] sm:p-8">
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-indigo-800">
-                <FaMapMarkedAlt />
-                Around Manali
-              </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                {destinations.map((destination, index) => (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+              {specialNights.map((night) => {
+                const nightMemory = findNightMemory(memories, night.title);
+                return (
                   <div
-                    key={destination.title}
-                    className="rounded-[24px] border border-white/80 bg-white/80 p-5 shadow-[0_18px_50px_rgba(15,23,42,0.06)]"
+                    key={night.title}
+                    onClick={() => nightMemory && openLightboxForMemory(nightMemory)}
+                    className={`group relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-slate-900 via-sky-950 to-indigo-950 p-3.5 sm:p-4 text-white shadow-md min-h-[150px] sm:min-h-[185px] flex flex-col justify-between ${nightMemory ? 'cursor-pointer' : ''
+                      }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">Stop {index + 1}</p>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-indigo-100 text-sky-600">
-                        <FaRegSnowflake />
-                      </div>
+                    {nightMemory?.src && (
+                      <>
+                        <img
+                          src={getBrowserSafeImageUrl(nightMemory.src, { width: 600 })}
+                          alt={night.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/20" />
+                      </>
+                    )}
+
+                    <div className="relative z-10 flex items-start justify-between gap-2">
+                      <span className="text-xl sm:text-2xl drop-shadow">{night.icon}</span>
+                      {isAdmin && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => openNightImageModal(e, night, nightMemory)}
+                            className="inline-flex items-center gap-1 rounded-full bg-slate-900/85 hover:bg-sky-600 px-2 py-1 sm:px-2.5 text-[10px] sm:text-xs font-bold text-white border border-white/15 shadow backdrop-blur-sm transition-colors"
+                            title={nightMemory ? `Change ${night.title} image` : `Add ${night.title} image`}
+                          >
+                            {nightMemory ? <FaEdit size={10} /> : <FaCameraRetro size={10} />}
+                            <span>{nightMemory ? 'Change' : 'Add Image'}</span>
+                          </button>
+                          {nightMemory && (
+                            <button
+                              type="button"
+                              disabled={deletingMemoryId === nightMemory.id}
+                              onClick={(e) => handleDeleteMemory(e, nightMemory.id)}
+                              className="rounded-full bg-red-600/90 hover:bg-red-500 p-1.5 text-white shadow disabled:opacity-50"
+                              title={`Remove ${night.title} image`}
+                            >
+                              <FaTrash size={10} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    <h3 className="mt-4 text-xl font-black text-slate-900 sm:text-2xl">{destination.title}</h3>
-                    <p className="mt-3 text-base leading-7 text-slate-700">{destination.copy}</p>
+
+                    <div className="relative z-10 mt-6">
+                      <h3 className="text-xs sm:text-base font-extrabold text-white leading-snug drop-shadow-sm">
+                        {night.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] sm:text-xs text-sky-100/90 leading-relaxed drop-shadow-sm">
+                        {night.desc}
+                      </p>
+                    </div>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </div>
-        </section>
 
-        {/* Itinerary */}
-        <section id="itinerary" className="scroll-mt-24 bg-[linear-gradient(180deg,#fbfdff_0%,#eef5ff_100%)] py-14 sm:py-18">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white px-4 py-2 text-sm font-semibold text-sky-700">
-                <FaRoute />
-                5 day flow
-              </div>
-              <h2 className="mt-5 text-3xl font-black text-slate-900 sm:text-5xl">Planned like a proper event, not a filler trip</h2>
-              <p className="mt-5 text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">
-                A tentative day-by-day plan. Snow and road conditions in January can change things, so the final
-                schedule is shared with every registered participant before departure.
-              </p>
+          {/* Must-Visit Manali Spots */}
+          <div className="rounded-2xl border border-sky-100 bg-white p-4 sm:p-6 shadow-sm">
+            <div className="flex items-center gap-2 mb-3">
+              <FaMapMarkedAlt className="text-sky-600" />
+              <h2 className="text-lg font-black text-slate-900 sm:text-2xl">Must-Visit Manali Spots</h2>
             </div>
-
-            <div className="mt-10 grid gap-5 sm:mt-12 sm:gap-6 lg:grid-cols-2">
-              {itinerary.map((item, index) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
+              {manaliSpots.map((spot, idx) => (
                 <div
-                  key={item.day}
-                  className={`rounded-[26px] border p-6 shadow-[0_20px_60px_rgba(15,23,42,0.06)] sm:rounded-[30px] sm:p-7 ${
-                    index % 2 === 0
-                      ? 'border-sky-100 bg-white'
-                      : 'border-indigo-100 bg-[linear-gradient(135deg,#ffffff_0%,#f3f2ff_100%)]'
-                  }`}
+                  key={spot}
+                  className="flex items-center gap-2 rounded-xl border border-slate-100 bg-[#f4f8ff] px-2.5 py-2 sm:px-3 sm:py-2.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="rounded-full bg-slate-900 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-white">
-                      {item.day}
-                    </span>
-                    <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400 sm:text-sm">
-                      Winter circuit
-                    </span>
-                  </div>
-                  <h3 className="mt-5 text-xl font-black text-slate-900 sm:text-2xl">{item.title}</h3>
-                  <div className="mt-5 space-y-3">
-                    {item.items.map((detail) => (
-                      <div key={detail} className="flex gap-3">
-                        <div className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full bg-gradient-to-r from-sky-500 to-indigo-400" />
-                        <p className="text-base leading-7 text-slate-700">{detail}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">
+                    {idx + 1}
+                  </span>
+                  <span className="text-xs sm:text-sm font-semibold text-slate-800 truncate">{spot}</span>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Activities + prizes */}
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-18 lg:px-8">
-          <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-            <div className="rounded-[28px] border border-slate-200 bg-[linear-gradient(135deg,#0f172a_0%,#1e3a5f_58%,#155e75_100%)] p-6 text-white shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-[32px] sm:p-8">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-sky-100">
-                <FaCameraRetro />
-                What participants get
+        {/* Compact 5-Day Itinerary */}
+        <section id="itinerary" className="scroll-mt-24 bg-[linear-gradient(180deg,#fbfdff_0%,#eef5ff_100%)] py-8 sm:py-10">
+          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+            <div className="mb-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">5-Day Flow</p>
+              <h2 className="text-xl font-black text-slate-900 sm:text-2xl">Itinerary Overview</h2>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+              {itinerary.map((item) => (
+                <div
+                  key={item.day}
+                  className="rounded-2xl border border-sky-100 bg-white p-3 sm:p-4 shadow-sm"
+                >
+                  <span className="inline-block rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    {item.day}
+                  </span>
+                  <h3 className="mt-2 text-xs sm:text-base font-black text-slate-900 leading-snug">{item.title}</h3>
+                  <ul className="mt-2 space-y-1">
+                    {item.items.map((detail) => (
+                      <li key={detail} className="flex items-start gap-1.5 text-[11px] sm:text-xs text-slate-600 leading-snug">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500" />
+                        <span>{detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Games (Squad vs Solo) + 50K Rewards */}
+        <section className="mx-auto max-w-7xl px-3 py-8 sm:px-6 sm:py-10 lg:px-8 space-y-6">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Games */}
+            <div className="rounded-2xl bg-[linear-gradient(135deg,#0f172a_0%,#1e3a5f_58%,#155e75_100%)] p-4 sm:p-5 text-white shadow-lg">
+              <div className="flex items-center gap-2 mb-3">
+                <FaTrophy className="text-sky-300" />
+                <h2 className="text-lg font-black sm:text-2xl">Carnival Games</h2>
               </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                {activities.map((group) => (
-                  <div key={group.title} className="rounded-[24px] border border-white/10 bg-white/5 p-5 backdrop-blur sm:p-6">
-                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-xl text-sky-200">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                {gameGroups.map((group) => (
+                  <div key={group.title} className="rounded-xl border border-white/10 bg-white/5 p-3 sm:p-4">
+                    <div className="flex items-center gap-1.5 text-sky-300 text-xs sm:text-sm font-bold mb-2">
                       {group.icon}
+                      <span>{group.title}</span>
                     </div>
-                    <h3 className="mt-4 text-xl font-black sm:text-2xl">{group.title}</h3>
-                    <div className="mt-4 space-y-3">
-                      {group.items.map((activity) => (
-                        <div key={activity} className="flex items-start gap-3">
-                          <div className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full bg-sky-300" />
-                          <p className="text-base leading-7 text-slate-100">{activity}</p>
-                        </div>
+                    <ul className="space-y-1">
+                      {group.items.map((game) => (
+                        <li key={game} className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-100">
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-300" />
+                          <span>{game}</span>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-[28px] border border-sky-100 bg-white p-6 shadow-[0_20px_70px_rgba(14,165,233,0.1)] sm:rounded-[32px] sm:p-8">
-              <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-800">
-                <FaGift />
-                Rewards and recognition
+            {/* 50K Rewards */}
+            <div className="rounded-2xl border border-sky-100 bg-white p-4 sm:p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <FaGift className="text-sky-600" />
+                  <h2 className="text-lg font-black text-slate-900 sm:text-2xl">50K Prize Worth</h2>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">
+                  <FaMedal /> Rewards
+                </span>
               </div>
-              <h2 className="mt-5 text-2xl font-black text-slate-900 sm:text-4xl">Exciting prizes, not token giveaways</h2>
-              <div className="mt-8 space-y-3 sm:space-y-4">
-                {prizes.map((prize, index) => (
-                  <div key={prize} className="flex items-center gap-4 rounded-2xl bg-[#f1f7ff] p-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-500 text-lg font-black text-white sm:h-12 sm:w-12">
-                      {index + 1}
-                    </div>
-                    <p className="text-base font-semibold text-slate-800">{prize}</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {rewards.map((reward) => (
+                  <div key={reward.title} className="rounded-xl bg-[#f1f7ff] p-3 border border-sky-100">
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900">{reward.title}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-600 leading-snug">{reward.desc}</p>
                   </div>
                 ))}
-              </div>
-              <div className="mt-8 rounded-[24px] border border-slate-200 bg-slate-50 p-6">
-                <div className="flex items-center gap-3">
-                  <FaMedal className="shrink-0 text-2xl text-orange-500" />
-                  <p className="text-lg font-bold text-slate-900">Competitive and celebratory</p>
-                </div>
-                <p className="mt-3 text-base leading-7 text-slate-700">
-                  Represent your campus, compete with students from other IITs and take home memories, medals and new
-                  friendships.
-                </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Contact */}
-        <section className="bg-[linear-gradient(180deg,#e9f3ff_0%,#f4f8ff_100%)] py-14 sm:py-18">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid gap-6 lg:grid-cols-[0.92fr_1.08fr]">
-              <div className="rounded-[28px] border border-white/80 bg-white/80 p-6 shadow-[0_22px_70px_rgba(14,116,144,0.1)] backdrop-blur sm:rounded-[32px] sm:p-8">
-                <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-800">
-                  <FaFire />
-                  Join the carnival
-                </div>
-                <h2 className="mt-5 text-2xl font-black text-slate-900 sm:text-4xl">Registration and contact desk</h2>
-                <p className="mt-4 text-base leading-7 text-slate-700">
-                  Register in one tap, or reach out to any of our coordinators on WhatsApp for questions about pricing,
-                  pick-up points and the itinerary.
-                </p>
+        {/* Memories from Last Year's Carnival (Supabase-backed + Admin Panel) */}
+        <section id="carnival-memories" className="mx-auto max-w-7xl px-3 py-8 sm:px-6 sm:py-10 lg:px-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">Throwback Gallery</p>
+              <h2 className="text-xl font-black text-slate-900 sm:text-2xl">
+                Memories from Last Year&apos;s Carnival
+              </h2>
+            </div>
 
-                <div className="mt-8 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'photo', label: 'Photos' },
+                { key: 'video', label: 'Videos / Reels' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setMemoryFilter(tab.key)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${memoryFilter === tab.key
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={openAddMemoryModal}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 hover:bg-sky-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
+                >
+                  <FaPlus size={10} /> Add Memory
+                </button>
+              )}
+            </div>
+          </div>
+
+          {memoriesLoading ? (
+            <div className="mt-6 flex justify-center py-8">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-sky-500 border-t-transparent" />
+            </div>
+          ) : filteredMemories.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white/80 p-6 text-center">
+              <p className="text-xs sm:text-sm font-medium text-slate-600">
+                {isAdmin
+                  ? 'No memories in the carnival_memories table yet. Use "Add Memory" to upload photos or videos/reels.'
+                  : 'Carnival memories (photos & reels) will be available here soon.'}
+              </p>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={openAddMemoryModal}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-2 text-xs font-bold text-white"
+                >
+                  <FaPlus size={11} /> Upload First Memory
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {filteredMemories.map((item, idx) => (
+                <div
+                  key={item.id || idx}
+                  onClick={() => setLightboxIndex(idx)}
+                  className="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+                >
+                  {item.media_type === 'video' ? (
+                    <>
+                      <video
+                        src={item.src}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover opacity-90"
+                      />
+                      <div className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white">
+                        <FaPlay size={10} />
+                      </div>
+                    </>
+                  ) : (
+                    <img
+                      src={getBrowserSafeImageUrl(item.src, { width: 500 })}
+                      alt={item.caption || 'Carnival memory'}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  )}
+
+                  {isAdmin && (
+                    <div className="absolute left-2 top-2 z-20 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => openEditMemoryModal(e, item)}
+                        className="rounded-full bg-slate-900/85 p-1.5 text-sky-300 shadow hover:bg-slate-800"
+                        title="Edit memory"
+                      >
+                        <FaEdit size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingMemoryId === item.id}
+                        onClick={(e) => handleDeleteMemory(e, item.id)}
+                        className="rounded-full bg-red-600/90 p-1.5 text-white shadow hover:bg-red-500 disabled:opacity-50"
+                        title="Delete memory"
+                      >
+                        <FaTrash size={11} />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-2.5 sm:p-3">
+                    <p className="line-clamp-2 text-[11px] font-semibold text-white sm:text-xs">
+                      {item.caption}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Compact Contact & Register Desk */}
+        <section className="bg-[linear-gradient(180deg,#e9f3ff_0%,#f4f8ff_100%)] py-8 sm:py-10">
+          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+            <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+              <div className="rounded-2xl border border-white/90 bg-white/90 p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">
+                    <FaFire />
+                    Join Adventure Carnival 2.0
+                  </div>
+                  <h2 className="mt-3 text-lg font-black text-slate-900 sm:text-2xl">
+                    Registration &amp; Contact Desk
+                  </h2>
+                  <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    Tap below to book your seat or connect with coordinators on WhatsApp.
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-col sm:flex-row gap-2.5">
                   <button
                     type="button"
                     onClick={handleRegisterClick}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-4 text-sm font-bold text-white transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
+                    className="group relative flex-1 inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 px-4 py-3 text-xs sm:text-sm font-black text-white shadow-lg ring-1 ring-sky-400/50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl cursor-pointer"
                   >
-                    Register for Carnival 2.0
-                    <FaArrowRight />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-carnival-shine"
+                    />
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-85" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-300" />
+                    </span>
+                    <span className="relative">Register Now</span>
+                    <FaArrowRight size={12} className="relative transition-transform duration-200 group-hover:translate-x-1" />
                   </button>
                   <a
-                    href="https://www.instagram.com/suhane__safar/"
+                    href="https://www.instagram.com/interiit_adventure_carnival/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-4 text-sm font-bold text-slate-900"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs sm:text-sm font-bold text-slate-900 hover:bg-slate-50"
                   >
-                    <FaInstagram />
-                    @suhane__safar
-                  </a>
-                </div>
-
-                <div className="mt-8 rounded-[24px] bg-slate-50 p-6">
-                  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Website</p>
-                  <a href="https://suhanesafar.com" className="mt-2 block text-xl font-black text-slate-900">
-                    suhanesafar.com
+                    <FaInstagram className="text-pink-600" />
+                    @interiit_adventure_carnival
                   </a>
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
                 {contacts.map((contact) => (
                   <a
                     key={contact.phone}
                     href={`https://wa.me/${contact.phone.replace(/\D/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-[26px] border border-white/80 bg-white p-6 shadow-[0_20px_60px_rgba(15,23,42,0.06)] transition-transform duration-300 hover:-translate-y-1 sm:rounded-[30px]"
+                    className="rounded-2xl border border-white/90 bg-white p-3.5 sm:p-4 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 flex flex-col justify-between"
                   >
-                    <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-400">Coordinator</p>
-                        <h3 className="mt-3 text-2xl font-black text-slate-900">{contact.name}</h3>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">WhatsApp</p>
+                        <h3 className="mt-1 text-sm sm:text-base font-black text-slate-900">{contact.name}</h3>
                       </div>
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-green-100 to-emerald-50 text-green-600">
-                        <FaWhatsapp />
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-green-100 text-green-600">
+                        <FaWhatsapp size={14} />
                       </div>
                     </div>
-                    <p className="mt-5 flex items-center gap-3 text-base font-semibold text-slate-700">
-                      <FaPhoneAlt className="text-sky-600" />
-                      {contact.phone}
-                    </p>
-                    <p className="mt-3 text-sm leading-6 text-slate-500">
-                      Tap to open WhatsApp for queries, registrations or coordination.
+                    <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-slate-700 break-all">
+                      <FaPhoneAlt className="text-sky-600 shrink-0" size={10} />
+                      <span>{contact.phone}</span>
                     </p>
                   </a>
                 ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Final call to action */}
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
-          <div className="relative overflow-hidden rounded-[30px] border border-sky-200 bg-[linear-gradient(135deg,#dbeafe_0%,#e0e7ff_45%,#ffedd5_100%)] p-6 shadow-[0_30px_90px_rgba(59,130,246,0.16)] sm:rounded-[36px] sm:p-10">
-            <div className="pointer-events-none absolute right-0 top-0 h-44 w-44 rounded-full bg-white/40 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-10 left-8 h-40 w-40 rounded-full bg-indigo-200/40 blur-3xl" />
-            <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-              <div className="max-w-3xl">
-                <p className="text-sm font-semibold uppercase tracking-[0.24em] text-sky-800">{SLOGAN}</p>
-                <h2 className="mt-4 text-3xl font-black leading-tight text-slate-900 sm:text-5xl">
-                  Manali. Snow. 5 days. Students from every IIT.
-                </h2>
-                <p className="mt-4 text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">
-                  Inter IIT Carnival 2.0 runs from {EVENT.dates}. Seats are limited, so register early.
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
-                <button
-                  type="button"
-                  onClick={handleRegisterClick}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-900 px-8 py-4 text-sm font-bold text-white transition-transform duration-300 hover:-translate-y-1 cursor-pointer"
-                >
-                  Register for the Carnival
-                  <FaArrowRight />
-                </button>
-                <a
-                  href="https://www.instagram.com/suhane__safar/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white/80 px-8 py-4 text-sm font-bold text-slate-900"
-                >
-                  Follow Updates
-                  <FaInstagram />
-                </a>
               </div>
             </div>
           </div>
@@ -580,6 +1083,254 @@ const InterIITCarnival = () => {
       </main>
 
       <Footer />
+
+      {/* Floating Quick-Register Widget */}
+      {showFloatingRegister && !dismissedFloatingRegister && !activeMemory && !isMemoryModalOpen && (
+        <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex items-center gap-2 rounded-full border border-sky-400/40 bg-slate-950/90 p-1.5 pl-3 shadow-[0_12px_32px_-6px_rgba(2,132,199,0.55)] backdrop-blur-md">
+          <div className="hidden sm:flex flex-col leading-tight pr-1">
+            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              20 Seats / Campus
+            </span>
+            <span className="text-xs font-extrabold text-white">Manali 2027 • ₹7,500</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRegisterClick}
+            className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 px-4 py-2 text-xs font-black text-white shadow hover:brightness-110 transition-all cursor-pointer"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-carnival-shine"
+            />
+            <span className="relative">Register Now</span>
+            <FaArrowRight size={10} className="relative transition-transform duration-200 group-hover:translate-x-0.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissedFloatingRegister(true)}
+            className="rounded-full p-1.5 text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+            aria-label="Dismiss registration widget"
+            title="Hide"
+          >
+            <FaTimes size={11} />
+          </button>
+        </div>
+      )}
+
+      {/* Full-Screen Memories Lightbox */}
+      {activeMemory && (
+        <div
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/95 p-4 sm:p-8"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            className="absolute right-4 top-4 z-20 rounded-full bg-white/10 p-2.5 text-white hover:bg-white/20"
+            aria-label="Close full-screen viewer"
+          >
+            <FaTimes size={18} />
+          </button>
+
+          {filteredMemories.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex - 1 + filteredMemories.length) % filteredMemories.length);
+                }}
+                className="absolute left-3 sm:left-6 z-20 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25"
+                aria-label="Previous memory"
+              >
+                <FaChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % filteredMemories.length);
+                }}
+                className="absolute right-3 sm:right-6 z-20 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25"
+                aria-label="Next memory"
+              >
+                <FaChevronRight size={18} />
+              </button>
+            </>
+          )}
+
+          <div
+            className="relative flex max-h-[90vh] w-full max-w-4xl flex-col items-center justify-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {activeMemory.media_type === 'video' ? (
+              <video
+                src={activeMemory.src}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[75vh] w-full rounded-2xl bg-black object-contain shadow-2xl"
+              />
+            ) : (
+              <img
+                src={getBrowserSafeImageUrl(activeMemory.src, { width: 1400 })}
+                alt={activeMemory.caption || 'Carnival memory'}
+                className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+            )}
+            <div className="rounded-xl bg-white/10 px-4 py-2 text-center backdrop-blur">
+              <p className="text-xs sm:text-sm font-semibold text-white">{activeMemory.caption}</p>
+              <p className="mt-0.5 text-[11px] text-slate-300">
+                {lightboxIndex + 1} / {filteredMemories.length}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Add / Edit Carnival Memory Modal */}
+      {isMemoryModalOpen && (
+        <div
+          className="fixed inset-0 z-[140] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={closeMemoryModal}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-sky-500/30 bg-slate-900 p-5 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-base sm:text-lg font-bold flex items-center gap-2">
+                {targetNightTitle ? (
+                  <>
+                    <FaCameraRetro className="text-sky-400" />
+                    {editingMemory ? `Change ${targetNightTitle} Image` : `Add ${targetNightTitle} Image`}
+                  </>
+                ) : (
+                  <>
+                    <FaVideo className="text-sky-400" />
+                    {editingMemory ? 'Edit Carnival Memory' : 'Add Carnival Memories'}
+                  </>
+                )}
+              </h3>
+              <button
+                type="button"
+                disabled={isSavingMemory}
+                onClick={closeMemoryModal}
+                className="text-slate-400 hover:text-white"
+              >
+                <FaTimes size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleMemorySubmit} className="space-y-4">
+              {targetNightTitle ? (
+                <>
+                  <div className="rounded-xl border border-sky-500/20 bg-slate-950/70 px-3 py-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">Special Night Card</p>
+                    <p className="mt-0.5 text-sm font-extrabold text-white">{targetNightTitle}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      This image will display on the {targetNightTitle} card and save to Carnival Memories.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-300 mb-1">
+                      Choose Image * (JPG, PNG, HEIC, WEBP)
+                    </label>
+                    <input
+                      type="file"
+                      required
+                      accept={ACCEPTED_IMAGE_FORMATS}
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        setMemoryFiles(files.slice(0, 1));
+                      }}
+                      className="w-full text-xs sm:text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-sky-300"
+                    />
+                    {memoryFiles.length > 0 && (
+                      <p className="mt-1.5 text-xs text-emerald-400 break-words">
+                        Selected: {memoryFiles[0].name}
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Type *</label>
+                    <select
+                      value={memoryType}
+                      onChange={(e) => setMemoryType(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white"
+                    >
+                      <option value="photo">Photo</option>
+                      <option value="video">Video / Reel</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-300 mb-1">
+                      {editingMemory
+                        ? 'Choose New File (Optional)'
+                        : 'Choose File(s) * (JPG, PNG, HEIC, MP4, MOV)'}
+                    </label>
+                    <input
+                      type="file"
+                      required={!editingMemory}
+                      multiple={!editingMemory}
+                      accept={ACCEPTED_MEDIA_FORMATS}
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        setMemoryFiles(files);
+                        if (files[0]) {
+                          setMemoryType(isVideoFile(files[0]) ? 'video' : 'photo');
+                        }
+                      }}
+                      className="w-full text-xs sm:text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-sky-300"
+                    />
+                    {memoryFiles.length > 0 && (
+                      <p className="mt-1.5 text-xs text-emerald-400 break-words">
+                        Selected ({memoryFiles.length}): {memoryFiles.map((f) => f.name).join(', ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Caption *</label>
+                    <input
+                      required
+                      type="text"
+                      value={memoryCaption}
+                      onChange={(e) => setMemoryCaption(e.target.value)}
+                      placeholder="e.g. Bonfire Night at Manali"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isSavingMemory}
+                  onClick={closeMemoryModal}
+                  className="rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingMemory}
+                  className="rounded-lg bg-sky-500 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-sky-400 disabled:opacity-50"
+                >
+                  {isSavingMemory ? 'Saving...' : editingMemory ? 'Update Memory' : 'Save Memory'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

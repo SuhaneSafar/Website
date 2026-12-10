@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../supabaseClient';
 import {
@@ -17,6 +17,9 @@ import {
   FaFileExport,
   FaEdit,
   FaDownload,
+  FaSearch,
+  FaShieldAlt,
+  FaChartBar,
 } from 'react-icons/fa';
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
@@ -67,7 +70,25 @@ const escapeCsvCell = (value, { preserveDigits = false } = {}) => {
   return `"${safeStr.replace(/"/g, '""')}"`;
 };
 
-const DIGIT_PRESERVED_CSV_INDICES = new Set([11, 12, 16, 20]);
+const DIGIT_PRESERVED_HEADERS = new Set([
+  'WhatsApp',
+  'Emergency Contact',
+  'Roll Number',
+  'Transaction No',
+]);
+
+const PAYMENT_STATUS_OPTIONS = [
+  { value: 'pending', label: 'Pending', badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+  { value: 'verified', label: 'Verified', badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+  { value: 'rejected', label: 'Rejected', badgeClass: 'bg-red-500/20 text-red-300 border-red-500/40' },
+];
+
+const getPaymentStatusMeta = (status) => {
+  const normalized = (status || 'pending').toLowerCase();
+  return (
+    PAYMENT_STATUS_OPTIONS.find((opt) => opt.value === normalized) || PAYMENT_STATUS_OPTIONS[0]
+  );
+};
 
 const loadImageForPdf = (src, { isLogo = false, timeoutMs = 10000 } = {}) =>
   new Promise((resolve) => {
@@ -132,9 +153,13 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
   const [selectedImage, setSelectedImage] = useState(null);
   const [exportingId, setExportingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
   const [editingReg, setEditingReg] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAnalytics, setShowAnalytics] = useState(true);
 
   useEffect(() => {
     if (isOpen) {
@@ -221,7 +246,60 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       medical_issue: reg.medical_issue || '',
       friends_joining: reg.friends_joining || '',
       transaction_no: reg.transaction_no || '',
+      campus_name: reg.campus_name || '',
+      college_email: reg.college_email || '',
+      tshirt_size: reg.tshirt_size || '',
+      hobbies: reg.hobbies || '',
+      games: reg.games || '',
+      referral_code: reg.referral_code || '',
+      payment_status: reg.payment_status || 'pending',
     });
+  };
+
+  const handlePaymentStatusChange = async (reg, newStatus) => {
+    if (updatingStatusId === reg.id) return;
+    setUpdatingStatusId(reg.id);
+    const loadingToast = toast.loading('Updating payment status...');
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        toast.error('Admin session expired. Please log in again.', { id: loadingToast });
+        return;
+      }
+
+      const { data: updatedRow, error } = await updateRegistrationRecord(reg.id, {
+        payment_status: newStatus,
+      });
+
+      if (error) {
+        toast.error(`Failed to update status: ${error}`, { id: loadingToast });
+        return;
+      }
+
+      setRegistrations((prev) =>
+        prev.map((item) =>
+          item.id === reg.id
+            ? { ...updatedRow, startDate: item.startDate, endDate: item.endDate }
+            : item
+        )
+      );
+      toast.success(`Payment marked as ${newStatus}`, { id: loadingToast });
+    } catch (err) {
+      console.error('Error updating payment status:', err);
+      toast.error('Unexpected error while updating payment status', { id: loadingToast });
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
+  const openSecureDocument = async (url, title) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      toast.error('Admin session required to access documents');
+      return;
+    }
+    setSelectedImage({ url, title });
   };
 
   const closeEditModal = () => {
@@ -267,6 +345,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         return;
       }
 
+      const isCarnivalRow = editingReg.trip_type === 'inter_iit_2.0';
       const payload = {
         name: trimmedName,
         age: parsedAge,
@@ -283,6 +362,19 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         medical_issue: editForm.medical_issue.trim() || 'None',
         friends_joining: editForm.friends_joining.trim() || 'None',
         transaction_no: trimmedTxn,
+        ...(isCarnivalRow || editingReg.payment_status != null
+          ? { payment_status: editForm.payment_status || 'pending' }
+          : {}),
+        ...(isCarnivalRow
+          ? {
+              campus_name: editForm.campus_name.trim(),
+              college_email: editForm.college_email.trim(),
+              tshirt_size: editForm.tshirt_size || null,
+              hobbies: editForm.hobbies.trim(),
+              games: editForm.games.trim(),
+              referral_code: editForm.referral_code.trim() || null,
+            }
+          : {}),
       };
 
       const { data: updatedRow, error } = await updateRegistrationRecord(editingReg.id, payload);
@@ -315,12 +407,14 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
     const loadingToast = toast.loading('Generating registration PDF...');
 
     try {
-      const [{ default: jsPDF }, { default: autoTable }, logoImg, paymentImg, adharImg] = await Promise.all([
+      const [{ default: jsPDF }, { default: autoTable }, logoImg, paymentImg, adharImg, collegeIdImg, passportPhotoImg] = await Promise.all([
         import('jspdf'),
         import('jspdf-autotable'),
         loadImageForPdf('/image.png', { isLogo: true }),
         loadImageForPdf(getPdfSafeImageUrl(reg.payment_screenshot)),
         loadImageForPdf(getPdfSafeImageUrl(reg.adhar_id)),
+        loadImageForPdf(getPdfSafeImageUrl(reg.college_id_card)),
+        loadImageForPdf(getPdfSafeImageUrl(reg.passport_photo)),
       ]);
 
       const doc = new jsPDF();
@@ -382,21 +476,29 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       autoTable(doc, {
         startY: finalY + 18,
         body: [
-          ['Registration ID', String(reg.id ?? 'N/A')],
+          ['Registration ID', reg.registration_code || String(reg.id ?? 'N/A')],
+          ['Record UUID', String(reg.id ?? 'N/A')],
           ['Full Name', reg.name || 'N/A'],
           ['Age / Gender', `${reg.age ?? 'N/A'} / ${reg.gender || 'N/A'}`],
           ['Blood Group', reg.blood_group || 'N/A'],
           ['Email', reg.email || 'N/A'],
+          ...(reg.college_email ? [['College ID Email', reg.college_email]] : []),
           ['WhatsApp', reg.whatsapp || 'N/A'],
           ['Emergency Contact', reg.emergency_contact || 'N/A'],
           ['Course', reg.course || 'N/A'],
           ['College / Company', reg.institution || 'N/A'],
+          ...(reg.campus_name ? [['Campus Name', reg.campus_name]] : []),
           ['Department & Year', reg.department || 'N/A'],
           ['Roll Number', reg.roll_number || 'N/A'],
+          ...(reg.tshirt_size ? [['T-Shirt Size', reg.tshirt_size]] : []),
+          ...(reg.hobbies ? [['Hobbies', reg.hobbies]] : []),
+          ...(reg.games ? [['Games / Activities', reg.games]] : []),
+          ...(reg.referral_code ? [['Referral Code', reg.referral_code]] : []),
           ['Pickup / Drop Location', reg.pickup_drop || 'N/A'],
           ['Medical Issues', reg.medical_issue || 'None'],
           ['Friends Joining', reg.friends_joining || 'None'],
           ['Transaction No.', reg.transaction_no || 'N/A'],
+          ['Payment Status', (reg.payment_status || 'pending').toUpperCase()],
         ],
         theme: 'striped',
         styles: { fontSize: 9 },
@@ -454,6 +556,18 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         adharImg,
         reg.adhar_id
       );
+      appendDocumentPage(
+        'College ID Card',
+        `Traveler: ${reg.name || 'N/A'} (${reg.campus_name || reg.institution || 'N/A'})`,
+        collegeIdImg,
+        reg.college_id_card
+      );
+      appendDocumentPage(
+        'Passport Size Photo',
+        `Traveler: ${reg.name || 'N/A'} (${reg.campus_name || reg.institution || 'N/A'})`,
+        passportPhotoImg,
+        reg.passport_photo
+      );
 
       const totalPages = doc.getNumberOfPages();
       for (let page = 1; page <= totalPages; page += 1) {
@@ -479,13 +593,15 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
   };
 
   const handleExportAllCSV = () => {
-    if (!registrations.length) {
+    const targetRows = filteredRegistrations.length ? filteredRegistrations : registrations;
+    if (!targetRows.length) {
       toast.error('No registrations to export');
       return;
     }
 
     const headers = [
       'ID',
+      'Registration ID',
       'Trip Type',
       'Trip Title',
       'Start Date',
@@ -496,22 +612,32 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       'Gender',
       'Blood Group',
       'Email',
+      'College ID Email',
       'WhatsApp',
       'Emergency Contact',
       'Course',
       'Institution',
+      'Campus Name',
       'Department',
       'Roll Number',
+      'T-Shirt Size',
+      'Hobbies',
+      'Games',
+      'Referral Code',
       'Pickup/Drop',
       'Medical Issues',
       'Friends Joining',
       'Transaction No',
+      'Payment Status',
       'Payment Screenshot URL',
       'Aadhaar/ID URL',
+      'College ID URL',
+      'Passport Photo URL',
     ];
 
-    const rows = registrations.map((reg) => [
+    const rows = targetRows.map((reg) => [
       reg.id,
+      reg.registration_code || '',
       reg.trip_type,
       reg.trip_title,
       formatTripDate(reg.startDate),
@@ -522,18 +648,27 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       reg.gender,
       reg.blood_group,
       reg.email,
+      reg.college_email || '',
       reg.whatsapp,
       reg.emergency_contact,
       reg.course,
       reg.institution,
+      reg.campus_name || '',
       reg.department,
       reg.roll_number,
+      reg.tshirt_size || '',
+      reg.hobbies || '',
+      reg.games || '',
+      reg.referral_code || '',
       reg.pickup_drop,
       reg.medical_issue,
       reg.friends_joining,
       reg.transaction_no,
+      reg.payment_status || 'pending',
       reg.payment_screenshot,
       reg.adhar_id,
+      reg.college_id_card || '',
+      reg.passport_photo || '',
     ]);
 
     const csvContent =
@@ -543,7 +678,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         ...rows.map((row) =>
           row
             .map((cell, idx) =>
-              escapeCsvCell(cell, { preserveDigits: DIGIT_PRESERVED_CSV_INDICES.has(idx) })
+              escapeCsvCell(cell, { preserveDigits: DIGIT_PRESERVED_HEADERS.has(headers[idx]) })
             )
             .join(',')
         ),
@@ -558,7 +693,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success(`Exported ${registrations.length} registrations to CSV`);
+    toast.success(`Exported ${targetRows.length} registrations to CSV`);
   };
 
   const formatDateIST = (dateString) => {
@@ -587,6 +722,52 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
 
   const newRegistrationsCount = registrations.filter(isNewRegistration).length;
 
+  const filteredRegistrations = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return registrations.filter((reg) => {
+      if (typeFilter !== 'all' && reg.trip_type !== typeFilter) return false;
+      if (!query) return true;
+      return [
+        reg.name,
+        reg.registration_code,
+        reg.trip_title,
+        reg.campus_name,
+        reg.institution,
+        reg.email,
+        reg.college_email,
+        reg.whatsapp,
+        reg.pickup_drop,
+        reg.transaction_no,
+      ]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(query));
+    });
+  }, [registrations, typeFilter, searchQuery]);
+
+  const dashboardStats = useMemo(() => {
+    const campusMap = new Map();
+    const pickupMap = new Map();
+    const statusCounts = { pending: 0, verified: 0, rejected: 0 };
+
+    for (const reg of filteredRegistrations) {
+      const campusKey = (reg.campus_name || reg.institution || 'Unspecified').trim() || 'Unspecified';
+      campusMap.set(campusKey, (campusMap.get(campusKey) || 0) + 1);
+
+      const pickupKey = (reg.pickup_drop || 'Unspecified').trim() || 'Unspecified';
+      pickupMap.set(pickupKey, (pickupMap.get(pickupKey) || 0) + 1);
+
+      const status = (reg.payment_status || 'pending').toLowerCase();
+      if (status in statusCounts) statusCounts[status] += 1;
+      else statusCounts.pending += 1;
+    }
+
+    return {
+      campusCounts: Array.from(campusMap.entries()).sort((a, b) => b[1] - a[1]),
+      pickupCounts: Array.from(pickupMap.entries()).sort((a, b) => b[1] - a[1]),
+      statusCounts,
+    };
+  }, [filteredRegistrations]);
+
   if (!isOpen) return null;
 
   return (
@@ -599,12 +780,12 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       <div className="relative w-full max-w-6xl bg-slate-900 border border-sky-500/30 rounded-2xl shadow-2xl flex flex-col h-full max-h-[95vh] overflow-hidden">
 
         {/* Header */}
-        <div className="bg-slate-800/80 px-6 py-4 flex justify-between items-center border-b border-white/5 shrink-0 z-10 shadow-md">
+        <div className="bg-slate-800/80 px-4 sm:px-6 py-4 flex flex-wrap justify-between items-center gap-3 border-b border-white/5 shrink-0 z-10 shadow-md">
           <div>
-            <h2 className="text-2xl font-bold bg-gradient-to-r from-white to-sky-300 bg-clip-text text-transparent">
-              All Registrations
+            <h2 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-white to-sky-300 bg-clip-text text-transparent">
+              Admin Registrations Dashboard
             </h2>
-            <p className="text-sky-400 text-sm font-medium mt-1 flex items-center gap-3">
+            <p className="text-sky-400 text-xs sm:text-sm font-medium mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
               {newRegistrationsCount > 0 ? (
                 <>
                   <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
@@ -612,28 +793,35 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                     </span>
-                    New Registrations: {newRegistrationsCount}
+                    New: {newRegistrationsCount}
                   </span>
-                  <span className="text-slate-400">Total: {registrations.length}</span>
+                  <span className="text-slate-400">Showing: {filteredRegistrations.length} / {registrations.length}</span>
                 </>
               ) : (
-                <span>Total Registrations: {registrations.length}</span>
+                <span>Showing: {filteredRegistrations.length} / {registrations.length}</span>
               )}
             </p>
           </div>
-          <div className="flex gap-3 sm:gap-4 items-center">
+          <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
+            <button
+              onClick={() => setShowAnalytics((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-indigo-300 hover:text-white bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 px-3 py-1.5 rounded-lg transition-colors"
+              title="Toggle campus and pickup counts"
+            >
+              <FaChartBar size={12} /> {showAnalytics ? 'Hide Stats' : 'Show Stats'}
+            </button>
             {registrations.length > 0 && (
               <button
                 onClick={handleExportAllCSV}
                 className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3 py-1.5 rounded-lg transition-colors"
-                title="Export all registrations to CSV"
+                title="Export filtered registrations to CSV"
               >
                 <FaDownload size={12} /> Export CSV
               </button>
             )}
             <button
               onClick={loadRegistrations}
-              className="text-sm font-semibold text-sky-400 hover:text-white transition-colors"
+              className="text-xs sm:text-sm font-semibold text-sky-400 hover:text-white transition-colors px-2 py-1"
             >
               Refresh
             </button>
@@ -641,26 +829,134 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
               onClick={onClose}
               className="text-slate-400 hover:text-white transition-colors p-2 bg-slate-800 rounded-full hover:bg-slate-700"
             >
-              <FaTimes size={20} />
+              <FaTimes size={18} />
             </button>
           </div>
         </div>
 
+        {/* Filter & Search Bar */}
+        <div className="bg-slate-900/95 px-4 sm:px-6 py-3 border-b border-white/5 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: 'all', label: 'All' },
+              { key: 'inter_iit_2.0', label: 'Inter IIT 2.0' },
+              { key: 'adventure', label: 'Adventures' },
+              { key: 'community', label: 'Community' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setTypeFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  typeFilter === tab.key
+                    ? 'bg-sky-500 text-white shadow'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, ID, campus, txn..."
+              className="w-full rounded-lg border border-slate-700 bg-slate-950/70 pl-8 pr-3 py-1.5 text-xs sm:text-sm text-white focus:border-sky-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-sky-500/50 scrollbar-track-transparent p-6">
+        <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-sky-500/50 scrollbar-track-transparent p-4 sm:p-6 space-y-6">
+          {/* Campus-wise, Pickup-wise & Payment Status Analytics */}
+          {!isLoading && registrations.length > 0 && showAnalytics && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="rounded-xl border border-slate-700/80 bg-slate-800/40 p-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-sky-300 mb-2.5">
+                  Campus-wise Counts {typeFilter === 'inter_iit_2.0' ? '(Limit: 20 / campus)' : ''}
+                </h4>
+                <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
+                  {dashboardStats.campusCounts.map(([campus, count]) => (
+                    <span
+                      key={campus}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs border ${
+                        typeFilter === 'inter_iit_2.0' && count >= 20
+                          ? 'bg-red-500/15 border-red-500/40 text-red-300'
+                          : 'bg-slate-900/70 border-slate-700 text-slate-200'
+                      }`}
+                    >
+                      <span className="truncate max-w-[140px]">{campus}</span>
+                      <span className="font-bold text-sky-400">
+                        {typeFilter === 'inter_iit_2.0' ? `${count}/20` : count}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-700/80 bg-slate-800/40 p-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2.5">
+                  Pickup-wise Counts
+                </h4>
+                <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
+                  {dashboardStats.pickupCounts.map(([pickup, count]) => (
+                    <span
+                      key={pickup}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900/70 border border-slate-700 px-2.5 py-1 text-xs text-slate-200"
+                    >
+                      <span className="truncate max-w-[140px]">{pickup}</span>
+                      <span className="font-bold text-emerald-400">{count}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-700/80 bg-slate-800/40 p-4 flex flex-col justify-between">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2.5">
+                    Payment Verification Summary
+                  </h4>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2">
+                      <p className="text-base font-black text-emerald-400">{dashboardStats.statusCounts.verified}</p>
+                      <p className="text-[10px] uppercase text-emerald-200">Verified</p>
+                    </div>
+                    <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-2">
+                      <p className="text-base font-black text-amber-400">{dashboardStats.statusCounts.pending}</p>
+                      <p className="text-[10px] uppercase text-amber-200">Pending</p>
+                    </div>
+                    <div className="rounded-lg bg-red-500/10 border border-red-500/30 p-2">
+                      <p className="text-base font-black text-red-400">{dashboardStats.statusCounts.rejected}</p>
+                      <p className="text-[10px] uppercase text-red-200">Rejected</p>
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <FaShieldAlt className="text-sky-400 shrink-0" />
+                  Admin-protected document access &amp; verification retention
+                </p>
+              </div>
+            </div>
+          )}
+
           {isLoading ? (
             <div className="flex justify-center items-center h-40">
               <div className="w-8 h-8 border-4 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
             </div>
-          ) : registrations.length === 0 ? (
+          ) : filteredRegistrations.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-40 text-slate-400">
-              <p className="text-lg font-semibold">No registrations yet.</p>
-              <p className="text-sm mt-1">When users book a trip, they will appear here.</p>
+              <p className="text-lg font-semibold">No matching registrations found.</p>
+              <p className="text-sm mt-1">Adjust filters or wait for new bookings.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-              {registrations.map((reg) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              {filteredRegistrations.map((reg) => {
                 const isNew = isNewRegistration(reg);
+                const statusMeta = getPaymentStatusMeta(reg.payment_status);
                 return (
                 <div
                   key={reg.id}
@@ -673,10 +969,13 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
 
                   {/* Trip Header */}
                   <div className="flex justify-between items-start mb-3 border-b border-slate-700/50 pb-3">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
+                    <div className="min-w-0 pr-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${getTripTypeBadgeClass(reg.trip_type)}`}>
                           {reg.trip_type}
+                        </span>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusMeta.badgeClass}`}>
+                          {statusMeta.label}
                         </span>
                         {isNew && (
                           <span className="relative inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md animate-pulse">
@@ -688,6 +987,11 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                           </span>
                         )}
                       </div>
+                      {reg.registration_code && (
+                        <p className="mt-1.5 inline-block rounded bg-slate-900/90 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300 border border-sky-500/30">
+                          ID: {reg.registration_code}
+                        </p>
+                      )}
                       <h3 className="text-lg font-bold text-white mt-1 leading-tight">{reg.trip_title}</h3>
                       <p className="text-xs text-slate-400 mt-0.5">Registered: {formatDateIST(reg.created_at)}</p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-sky-300 mt-1.5">
@@ -761,9 +1065,27 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                     <div className="mt-3 pt-2 border-t border-slate-700/50">
                       <div className="flex flex-col gap-0.5 text-xs">
                         <span className="text-slate-400">Institution: <span className="text-slate-300">{[reg.institution, reg.course ? `(${reg.course})` : ''].filter(Boolean).join(' ') || 'N/A'}</span></span>
+                        {reg.campus_name && (
+                          <span className="text-slate-400">Campus: <span className="text-slate-300">{reg.campus_name}</span></span>
+                        )}
+                        {reg.college_email && (
+                          <span className="text-slate-400 truncate">College Email: <span className="text-sky-300">{reg.college_email}</span></span>
+                        )}
                         <span className="text-slate-400">Dept/Year: <span className="text-slate-300">{reg.department || 'N/A'}</span></span>
                         <span className="text-slate-400">Roll No: <span className="text-slate-300">{reg.roll_number || 'N/A'}</span></span>
                         <span className="text-slate-400">Pickup: <span className="text-slate-300 font-medium">{reg.pickup_drop}</span></span>
+                        {reg.tshirt_size && (
+                          <span className="text-slate-400">T-Shirt Size: <span className="text-sky-300 font-semibold">{reg.tshirt_size}</span></span>
+                        )}
+                        {reg.hobbies && (
+                          <span className="text-slate-400">Hobbies: <span className="text-slate-300">{reg.hobbies}</span></span>
+                        )}
+                        {reg.games && (
+                          <span className="text-slate-400">Games: <span className="text-slate-300">{reg.games}</span></span>
+                        )}
+                        {reg.referral_code && (
+                          <span className="text-slate-400">Referral: <span className="text-amber-300">{reg.referral_code}</span></span>
+                        )}
                         <span className="text-slate-400">Medical: <span className="text-slate-300">{reg.medical_issue || 'None'}</span></span>
                         <span className="text-slate-400">Friends: <span className="text-slate-300">{reg.friends_joining || 'None'}</span></span>
                       </div>
@@ -772,23 +1094,52 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
 
                   {/* Payment & ID Info */}
                   <div className="mt-4 pt-3 border-t border-sky-500/20">
-                    <div className="flex justify-between items-center mb-2">
+                    <div className="flex justify-between items-center mb-2 gap-2">
                       <span className="text-xs text-slate-400">Transaction No:</span>
-                      <span className="text-xs font-mono text-yellow-400">{reg.transaction_no}</span>
+                      <span className="text-xs font-mono text-yellow-400 truncate">{reg.transaction_no}</span>
+                    </div>
+                    <div className="flex justify-between items-center mb-3 gap-2">
+                      <span className="text-xs text-slate-400">Payment Status:</span>
+                      <select
+                        value={(reg.payment_status || 'pending').toLowerCase()}
+                        disabled={updatingStatusId === reg.id}
+                        onChange={(e) => handlePaymentStatusChange(reg, e.target.value)}
+                        className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-white focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                      >
+                        {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
                     </div>
                     <div className="flex flex-col gap-2">
                       <button
-                        onClick={() => setSelectedImage({ url: reg.payment_screenshot, title: 'Payment Screenshot' })}
+                        onClick={() => openSecureDocument(reg.payment_screenshot, 'Payment Screenshot')}
                         className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-sky-500/10 border border-slate-700 hover:border-sky-500/50 rounded-lg text-sm font-medium text-sky-400 transition-colors"
                       >
                         <FaExternalLinkAlt size={12} /> View Payment Screenshot
                       </button>
                       {reg.adhar_id && (
                         <button
-                          onClick={() => setSelectedImage({ url: reg.adhar_id, title: 'Aadhaar / ID Proof' })}
+                          onClick={() => openSecureDocument(reg.adhar_id, 'Aadhaar / ID Proof')}
                           className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-emerald-500/10 border border-slate-700 hover:border-emerald-500/50 rounded-lg text-sm font-medium text-emerald-400 transition-colors"
                         >
                           <FaExternalLinkAlt size={12} /> View Aadhaar / ID
+                        </button>
+                      )}
+                      {reg.college_id_card && (
+                        <button
+                          onClick={() => openSecureDocument(reg.college_id_card, 'College ID Card')}
+                          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-indigo-500/10 border border-slate-700 hover:border-indigo-500/50 rounded-lg text-sm font-medium text-indigo-300 transition-colors"
+                        >
+                          <FaExternalLinkAlt size={12} /> View College ID
+                        </button>
+                      )}
+                      {reg.passport_photo && (
+                        <button
+                          onClick={() => openSecureDocument(reg.passport_photo, 'Passport Photo')}
+                          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-purple-500/10 border border-slate-700 hover:border-purple-500/50 rounded-lg text-sm font-medium text-purple-300 transition-colors"
+                        >
+                          <FaExternalLinkAlt size={12} /> View Passport Photo
                         </button>
                       )}
                     </div>
@@ -936,6 +1287,62 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                   <input type="text" name="friends_joining" value={editForm.friends_joining} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
                 </div>
               </div>
+
+              {(editingReg.trip_type === 'inter_iit_2.0' || editingReg.payment_status != null) && (
+                <div className="space-y-1">
+                  <label className="text-slate-300 text-xs font-bold uppercase">Payment Status</label>
+                  <select name="payment_status" value={editForm.payment_status} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {editingReg.trip_type === 'inter_iit_2.0' && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase">Campus Name</label>
+                      <input type="text" name="campus_name" value={editForm.campus_name} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase">College ID Email</label>
+                      <input type="email" name="college_email" value={editForm.college_email} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase">T-Shirt Size</label>
+                      <select
+                        name="tshirt_size"
+                        value={editForm.tshirt_size || ''}
+                        onChange={handleEditChange}
+                        className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                      >
+                        <option value="">Not Set</option>
+                        <option value="S">S</option>
+                        <option value="M">M</option>
+                        <option value="L">L</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase">Hobbies</label>
+                      <input type="text" name="hobbies" value={editForm.hobbies} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase">Referral Code</label>
+                      <input type="text" name="referral_code" value={editForm.referral_code} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase">Games / Activities</label>
+                      <input type="text" name="games" value={editForm.games} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none" />
+                    </div>
+                  </div>
+                </>
+              )}
             </form>
 
             <div className="bg-slate-800/80 px-6 py-3.5 flex justify-end gap-3 border-t border-white/10 shrink-0">

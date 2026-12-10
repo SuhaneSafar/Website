@@ -457,3 +457,79 @@ export const deleteRegistrationRecord = async (id) => {
     return { error: error.message };
   }
 };
+
+/**
+ * Fetch Carnival Memories (Photos & Videos/Reels)
+ */
+export const fetchCarnivalMemories = async () => {
+  try {
+    const { data, error } = await supabase
+      .from('carnival_memories')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    return { memories: data, error: null };
+  } catch {
+    // Gracefully return empty so page falls back to curated memories if table isn't created yet
+    return { memories: null, error: null };
+  }
+};
+
+/**
+ * Add Carnival Memory
+ */
+export const addCarnivalMemory = async (memoryData) => {
+  try {
+    const { data, error } = await supabase
+      .from('carnival_memories')
+      .insert([memoryData])
+      .select();
+
+    if (error) throw error;
+    return { data: data?.[0] || null, error: null };
+  } catch (error) {
+    console.error('Error adding carnival memory:', error);
+    return { data: null, error: error.message };
+  }
+};
+
+/**
+ * Update Carnival Memory
+ */
+export const updateCarnivalMemory = async (id, updatedData) => {
+  try {
+    const { data, error } = await supabase
+      .from('carnival_memories')
+      .update(updatedData)
+      .eq('id', id)
+      .select();
+
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('Memory not found or update not permitted');
+    }
+    return { data: data[0], error: null };
+  } catch (error) {
+    console.error('Error updating carnival memory:', error);
+    return { data: null, error: error.message };
+  }
+};
+
+/**
+ * Delete Carnival Memory
+ */
+export const deleteCarnivalMemory = async (id) => {
+  try {
+    const { error } = await supabase
+      .from('carnival_memories')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+    return { error: null };
+  } catch (error) {
+    console.error('Error deleting carnival memory:', error);
+    return { error: error.message };
+  }
+};

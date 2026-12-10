@@ -1,11 +1,22 @@
 export const ACCEPTED_IMAGE_FORMATS =
   'image/*,.jpg,.jpeg,.png,.heic,.heif,.webp,.avif,.bmp,.tiff,.tif,.gif,.svg,.jfif';
 
+export const ACCEPTED_VIDEO_FORMATS = 'video/*,.mp4,.mov,.webm,.m4v';
+
+export const ACCEPTED_MEDIA_FORMATS =
+  `${ACCEPTED_IMAGE_FORMATS},${ACCEPTED_VIDEO_FORMATS}`;
+
 const IMAGE_EXTENSION_REGEX = /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|avif|svg|jfif|ico)$/i;
+const VIDEO_EXTENSION_REGEX = /\.(mp4|mov|webm|m4v|avi|mkv)$/i;
 
 export const isValidImageFile = (file) => {
   if (!file) return false;
   return Boolean(file.type?.startsWith('image/') || IMAGE_EXTENSION_REGEX.test(file.name || ''));
+};
+
+export const isVideoFile = (file) => {
+  if (!file) return false;
+  return Boolean(file.type?.startsWith('video/') || VIDEO_EXTENSION_REGEX.test(file.name || ''));
 };
 
 export const validateImageFile = (file, { maxMb = 15, label = 'Image' } = {}) => {
@@ -49,6 +60,16 @@ export const getBrowserSafeImageUrl = (url, { width = 900 } = {}) => {
  * Ensures Cloudinary URLs are converted to JPEG for jsPDF embedding.
  */
 export const getPdfSafeImageUrl = (url) => injectCloudinaryTransform(url, 'w_1400,c_limit,f_jpg,q_85');
+
+/**
+ * Ensures Cloudinary video URLs stream smoothly as width-capped H.264 MP4 without browser lag.
+ */
+export const getBrowserSafeVideoUrl = (url, { width = 900 } = {}) => {
+  if (!url || typeof url !== 'string') return url || '';
+  if (!url.includes('res.cloudinary.com') || !url.includes('/video/upload/')) return url;
+  const safeWidth = Number.isFinite(width) && width > 0 ? Math.round(width) : 900;
+  return injectCloudinaryTransform(url, `w_${safeWidth},c_limit,f_mp4,q_auto:good`);
+};
 
 /**
  * Compresses oversized browser-decodable images (JPG/PNG/WebP) before upload while
@@ -161,4 +182,119 @@ export const uploadImageToCloudinary = async (file, folder = 'adventures') => {
 
   const data = await response.json();
   return data.secure_url;
+};
+
+const CHUNK_SIZE_BYTES = 20 * 1024 * 1024;
+export const MAX_VIDEO_UPLOAD_MB = 150;
+
+const uploadMediaChunkedOrDirect = async ({
+  cloudName,
+  uploadPreset,
+  uploadFile,
+  folder,
+  resourceType = 'auto',
+  onProgress,
+}) => {
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`;
+
+  const formatUploadError = async (response) => {
+    const errorData = await response.json().catch(() => ({}));
+    const rawMsg = errorData.error?.message || 'Failed to upload media to Cloudinary';
+    if (/file size too large|maximum/i.test(rawMsg) || response.status === 413) {
+      return new Error(
+        'Cloudinary rejected this file because it exceeds your Cloudinary plan limit (100 MiB / ~104.8 MB on Free plan). Please compress or trim it under 95 MB and retry.'
+      );
+    }
+    return new Error(rawMsg);
+  };
+
+  if (uploadFile.size <= CHUNK_SIZE_BYTES) {
+    const formData = new FormData();
+    formData.append('file', uploadFile);
+    formData.append('upload_preset', uploadPreset);
+    if (folder) formData.append('folder', folder);
+
+    const response = await fetch(endpoint, { method: 'POST', body: formData });
+    if (!response.ok) throw await formatUploadError(response);
+    onProgress?.(100);
+    return response.json();
+  }
+
+  const uniqueUploadId = `ss_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const totalSize = uploadFile.size;
+  let start = 0;
+  let lastData = null;
+
+  while (start < totalSize) {
+    const end = Math.min(start + CHUNK_SIZE_BYTES, totalSize);
+    const chunk = uploadFile.slice(start, end);
+
+    const formData = new FormData();
+    formData.append('file', chunk, uploadFile.name || 'media.mp4');
+    formData.append('upload_preset', uploadPreset);
+    if (folder) formData.append('folder', folder);
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'X-Unique-Upload-Id': uniqueUploadId,
+        'Content-Range': `bytes ${start}-${end - 1}/${totalSize}`,
+      },
+      body: formData,
+    });
+
+    if (!response.ok) throw await formatUploadError(response);
+    lastData = await response.json();
+    start = end;
+    onProgress?.(Math.round((end / totalSize) * 100));
+  }
+
+  return lastData;
+};
+
+/**
+ * Uploads either an image or a video/reel to Cloudinary (chunked automatically above 20 MiB).
+ */
+export const uploadMediaToCloudinary = async (
+  file,
+  folder = 'carnival_memories',
+  { onProgress } = {}
+) => {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+
+  if (!cloudName || !uploadPreset) {
+    throw new Error('Cloudinary environment variables missing');
+  }
+
+  if (!file) {
+    throw new Error('Media file is required');
+  }
+
+  const isVideo = isVideoFile(file);
+  if (!isVideo && !isValidImageFile(file)) {
+    throw new Error('Please upload a valid image (JPG, PNG, HEIC, etc.) or video (MP4, MOV, WebM)');
+  }
+
+  const maxBytes = (isVideo ? MAX_VIDEO_UPLOAD_MB : 15) * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error(
+      `${isVideo ? 'Video' : 'Image'} must be less than ${isVideo ? `${MAX_VIDEO_UPLOAD_MB}MB` : '15MB'}`
+    );
+  }
+
+  const uploadFile = isVideo ? file : await prepareImageForUpload(file);
+  const data = await uploadMediaChunkedOrDirect({
+    cloudName,
+    uploadPreset,
+    uploadFile,
+    folder,
+    resourceType: isVideo ? 'video' : 'auto',
+    onProgress,
+  });
+
+  return {
+    url: data.secure_url,
+    mediaType: data.resource_type === 'video' || isVideo ? 'video' : 'photo',
+  };
 };

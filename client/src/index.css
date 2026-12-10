@@ -91,6 +91,21 @@ html, body {
   animation: pulse-glow 4s ease-in-out infinite;
 }
 
+@keyframes carnival-shine {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  45%, 100% { transform: translateX(340%) skewX(-20deg); }
+}
+
+.animate-carnival-shine {
+  animation: carnival-shine 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-carnival-shine {
+    animation: none;
+  }
+}
+
 /* Backdrop blur enhancement for better browser support */
 @supports not (backdrop-filter: blur(20px)) {
   .backdrop-blur-xl {
