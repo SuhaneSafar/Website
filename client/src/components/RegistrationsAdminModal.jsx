@@ -20,6 +20,7 @@ import {
   FaSearch,
   FaShieldAlt,
   FaChartBar,
+  FaCheckCircle,
 } from 'react-icons/fa';
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
@@ -160,6 +161,8 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
   const [typeFilter, setTypeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAnalytics, setShowAnalytics] = useState(true);
+  const [verifyModalReg, setVerifyModalReg] = useState(null);
+  const [verifyAmountInput, setVerifyAmountInput] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -253,28 +256,34 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       games: reg.games || '',
       referral_code: reg.referral_code || '',
       payment_status: reg.payment_status || 'pending',
+      payment_received: reg.payment_received || '',
     });
   };
 
-  const handlePaymentStatusChange = async (reg, newStatus) => {
-    if (updatingStatusId === reg.id) return;
+  const commitPaymentStatusUpdate = async (reg, newStatus, paymentReceivedText = undefined) => {
+    if (updatingStatusId === reg.id) return false;
     setUpdatingStatusId(reg.id);
-    const loadingToast = toast.loading('Updating payment status...');
+    const loadingToast = toast.loading(
+      newStatus === 'verified' ? 'Verifying payment...' : 'Updating payment status...'
+    );
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         toast.error('Admin session expired. Please log in again.', { id: loadingToast });
-        return;
+        return false;
       }
 
-      const { data: updatedRow, error } = await updateRegistrationRecord(reg.id, {
-        payment_status: newStatus,
-      });
+      const updateFields = { payment_status: newStatus };
+      if (paymentReceivedText !== undefined) {
+        updateFields.payment_received = paymentReceivedText;
+      }
+
+      const { data: updatedRow, error } = await updateRegistrationRecord(reg.id, updateFields);
 
       if (error) {
         toast.error(`Failed to update status: ${error}`, { id: loadingToast });
-        return;
+        return false;
       }
 
       setRegistrations((prev) =>
@@ -284,12 +293,52 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
             : item
         )
       );
-      toast.success(`Payment marked as ${newStatus}`, { id: loadingToast });
+      toast.success(
+        newStatus === 'verified'
+          ? `Payment verified (Received: ${paymentReceivedText})`
+          : `Payment marked as ${newStatus}`,
+        { id: loadingToast }
+      );
+      return true;
     } catch (err) {
       console.error('Error updating payment status:', err);
       toast.error('Unexpected error while updating payment status', { id: loadingToast });
+      return false;
     } finally {
       setUpdatingStatusId(null);
+    }
+  };
+
+  const handlePaymentStatusChange = async (reg, newStatus) => {
+    if (updatingStatusId === reg.id) return;
+    if (newStatus === 'verified') {
+      setVerifyModalReg(reg);
+      setVerifyAmountInput(reg.payment_received ? String(reg.payment_received) : '');
+      return;
+    }
+    await commitPaymentStatusUpdate(reg, newStatus);
+  };
+
+  const closeVerifyModal = () => {
+    if (updatingStatusId) return;
+    setVerifyModalReg(null);
+    setVerifyAmountInput('');
+  };
+
+  const handleVerifyConfirmSubmit = async (e) => {
+    e.preventDefault();
+    if (!verifyModalReg || updatingStatusId === verifyModalReg.id) return;
+
+    const trimmedReceived = verifyAmountInput.trim();
+    if (!trimmedReceived) {
+      toast.error('Please enter the received payment amount');
+      return;
+    }
+
+    const ok = await commitPaymentStatusUpdate(verifyModalReg, 'verified', trimmedReceived);
+    if (ok) {
+      setVerifyModalReg(null);
+      setVerifyAmountInput('');
     }
   };
 
@@ -329,9 +378,15 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
     const trimmedEmergency = editForm.emergency_contact.trim();
     const trimmedPickup = editForm.pickup_drop.trim();
     const trimmedTxn = editForm.transaction_no.trim();
+    const trimmedPaymentReceived = String(editForm.payment_received || '').trim();
 
     if (!trimmedName || !trimmedEmail || !trimmedWhatsapp || !trimmedEmergency || !trimmedPickup || !trimmedTxn) {
       toast.error('Please fill in all required fields');
+      return;
+    }
+
+    if (editForm.payment_status === 'verified' && !trimmedPaymentReceived) {
+      toast.error('Please enter the received payment amount before marking Verified');
       return;
     }
 
@@ -362,8 +417,11 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         medical_issue: editForm.medical_issue.trim() || 'None',
         friends_joining: editForm.friends_joining.trim() || 'None',
         transaction_no: trimmedTxn,
-        ...(isCarnivalRow || editingReg.payment_status != null
-          ? { payment_status: editForm.payment_status || 'pending' }
+        ...(isCarnivalRow || editingReg.payment_status != null || editingReg.payment_received != null
+          ? {
+              payment_status: editForm.payment_status || 'pending',
+              payment_received: trimmedPaymentReceived || null,
+            }
           : {}),
         ...(isCarnivalRow
           ? {
@@ -500,6 +558,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
           ['Friends Joining', reg.friends_joining || 'None'],
           ['Transaction No.', reg.transaction_no || 'N/A'],
           ['Payment Status', (reg.payment_status || 'pending').toUpperCase()],
+          ...(reg.payment_received ? [['Payment Received', String(reg.payment_received)]] : []),
         ],
         theme: 'striped',
         styles: { fontSize: 9 },
@@ -630,6 +689,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       'Friends Joining',
       'Transaction No',
       'Payment Status',
+      'Payment Received',
       'Payment Screenshot URL',
       'Aadhaar/ID URL',
       'College ID URL',
@@ -666,6 +726,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
       reg.friends_joining,
       reg.transaction_no,
       reg.payment_status || 'pending',
+      reg.payment_received || '',
       reg.payment_screenshot,
       reg.adhar_id,
       reg.college_id_card || '',
@@ -1096,7 +1157,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                         <span className="text-xs text-slate-400">Transaction No:</span>
                         <span className="text-xs font-mono text-yellow-400 truncate">{reg.transaction_no}</span>
                       </div>
-                      <div className="flex justify-between items-center mb-3 gap-2">
+                      <div className="flex justify-between items-center mb-2 gap-2">
                         <span className="text-xs text-slate-400">Payment Status:</span>
                         <select
                           value={(reg.payment_status || 'pending').toLowerCase()}
@@ -1109,6 +1170,12 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                           ))}
                         </select>
                       </div>
+                      {reg.payment_received && (
+                        <div className="flex justify-between items-center mb-3 gap-2">
+                          <span className="text-xs text-slate-400">Payment Received:</span>
+                          <span className="text-xs font-bold text-emerald-300 truncate">{reg.payment_received}</span>
+                        </div>
+                      )}
                       <div className="flex flex-col gap-2">
                         <button
                           onClick={() => openSecureDocument(reg.payment_screenshot, 'Payment Screenshot')}
@@ -1286,14 +1353,29 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                 </div>
               </div>
 
-              {(editingReg.trip_type === 'inter_iit_2.0' || editingReg.payment_status != null) && (
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase">Payment Status</label>
-                  <select name="payment_status" value={editForm.payment_status} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                    {PAYMENT_STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+              {(editingReg.trip_type === 'inter_iit_2.0' || editingReg.payment_status != null || editingReg.payment_received != null) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-slate-300 text-xs font-bold uppercase">Payment Status</label>
+                    <select name="payment_status" value={editForm.payment_status} onChange={handleEditChange} className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                      {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-slate-300 text-xs font-bold uppercase">
+                      Payment Received {editForm.payment_status === 'verified' ? '*' : ''}
+                    </label>
+                    <input
+                      type="text"
+                      name="payment_received"
+                      value={editForm.payment_received || ''}
+                      onChange={handleEditChange}
+                      placeholder="e.g. 2000, 7500, 8000"
+                      className="w-full bg-slate-950/70 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -1366,6 +1448,94 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         </div>
       )
       }
+
+      {/* Verify Payment Received Amount Popup */}
+      {verifyModalReg && (
+        <div
+          className="fixed inset-0 z-[135] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={closeVerifyModal}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-emerald-500/35 bg-slate-900 p-5 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+              <div className="flex items-center gap-2">
+                <FaCheckCircle className="text-emerald-400" size={18} />
+                <h3 className="text-base sm:text-lg font-bold">Verify Payment</h3>
+              </div>
+              <button
+                type="button"
+                disabled={updatingStatusId === verifyModalReg.id}
+                onClick={closeVerifyModal}
+                className="text-slate-400 hover:text-white p-1"
+                aria-label="Close verify payment modal"
+              >
+                <FaTimes size={16} />
+              </button>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-white/10 bg-slate-950/60 p-3 text-xs space-y-1">
+              <p className="text-slate-300">
+                Traveler: <span className="font-bold text-white">{verifyModalReg.name}</span>
+              </p>
+              <p className="text-slate-400">
+                Trip: <span className="text-sky-300 font-medium">{verifyModalReg.trip_title}</span>
+              </p>
+              <p className="text-slate-400">
+                Txn ID: <span className="font-mono text-yellow-300">{verifyModalReg.transaction_no || 'N/A'}</span>
+              </p>
+            </div>
+
+            <form onSubmit={handleVerifyConfirmSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Payment Received Amount *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={verifyAmountInput}
+                  onChange={(e) => setVerifyAmountInput(e.target.value)}
+                  placeholder="Enter received amount (e.g. 2000, 7500, 8000)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {['2000', '7500', '8000'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setVerifyAmountInput(preset)}
+                      className="rounded-full border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 transition-colors"
+                    >
+                      ₹{preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={updatingStatusId === verifyModalReg.id}
+                  onClick={closeVerifyModal}
+                  className="rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingStatusId === verifyModalReg.id}
+                  className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-xs sm:text-sm font-bold text-white shadow disabled:opacity-50"
+                >
+                  {updatingStatusId === verifyModalReg.id ? 'Verifying...' : 'Confirm & Verify'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Image Popup Overlay */}
       {
