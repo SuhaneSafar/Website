@@ -223,6 +223,12 @@ const Footer = () => {
                  Feedback
                 </button>
               </li>
+              <li>
+                <a href="/admin/login" className="group flex items-center gap-3 text-gray-300 hover:text-white transition-colors duration-300">
+                  <div className="w-1 h-1 bg-red-400 rounded-full group-hover:scale-150 transition-transform duration-300"></div>
+                  Admin Login 🔒
+                </a>
+              </li>
             </ul>
           </div>
         </div>

@@ -193,7 +193,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
           reg.trip_type === 'inter_iit_2.0'
             ? INTER_IIT_DATES
             : (reg.trip_id != null ? byId.get(String(reg.trip_id)) : null) ||
-              (reg.trip_title ? byTitle.get(reg.trip_title) : null);
+            (reg.trip_title ? byTitle.get(reg.trip_title) : null);
 
         return {
           ...reg,
@@ -367,14 +367,15 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
           : {}),
         ...(isCarnivalRow
           ? {
-              campus_name: editForm.campus_name.trim(),
-              college_email: editForm.college_email.trim(),
-              tshirt_size: editForm.tshirt_size || null,
-              hobbies: editForm.hobbies.trim(),
-              games: editForm.games.trim(),
-              referral_code: editForm.referral_code.trim() || null,
-            }
+            campus_name: editForm.campus_name.trim(),
+            college_email: editForm.college_email.trim(),
+            tshirt_size: editForm.tshirt_size || null,
+            hobbies: editForm.hobbies.trim(),
+            games: editForm.games.trim(),
+            referral_code: editForm.referral_code.trim() || null,
+          }
           : {}),
+
       };
 
       const { data: updatedRow, error } = await updateRegistrationRecord(editingReg.id, payload);
@@ -847,11 +848,10 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                 key={tab.key}
                 type="button"
                 onClick={() => setTypeFilter(tab.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                  typeFilter === tab.key
-                    ? 'bg-sky-500 text-white shadow'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${typeFilter === tab.key
+                  ? 'bg-sky-500 text-white shadow'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
               >
                 {tab.label}
               </button>
@@ -883,11 +883,10 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                   {dashboardStats.campusCounts.map(([campus, count]) => (
                     <span
                       key={campus}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs border ${
-                        typeFilter === 'inter_iit_2.0' && count >= 20
-                          ? 'bg-red-500/15 border-red-500/40 text-red-300'
-                          : 'bg-slate-900/70 border-slate-700 text-slate-200'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs border ${typeFilter === 'inter_iit_2.0' && count >= 20
+                        ? 'bg-red-500/15 border-red-500/40 text-red-300'
+                        : 'bg-slate-900/70 border-slate-700 text-slate-200'
+                        }`}
                     >
                       <span className="truncate max-w-[140px]">{campus}</span>
                       <span className="font-bold text-sky-400">
@@ -958,194 +957,193 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                 const isNew = isNewRegistration(reg);
                 const statusMeta = getPaymentStatusMeta(reg.payment_status);
                 return (
-                <div
-                  key={reg.id}
-                  className={`bg-slate-800/50 border rounded-xl p-5 flex flex-col transition-colors ${
-                    isNew
+                  <div
+                    key={reg.id}
+                    className={`bg-slate-800/50 border rounded-xl p-5 flex flex-col transition-colors ${isNew
                       ? 'border-emerald-400/70 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
                       : 'border-slate-700 hover:border-sky-500/50'
-                  }`}
-                >
+                      }`}
+                  >
 
-                  {/* Trip Header */}
-                  <div className="flex justify-between items-start mb-3 border-b border-slate-700/50 pb-3">
-                    <div className="min-w-0 pr-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${getTripTypeBadgeClass(reg.trip_type)}`}>
-                          {reg.trip_type}
-                        </span>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusMeta.badgeClass}`}>
-                          {statusMeta.label}
-                        </span>
-                        {isNew && (
-                          <span className="relative inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md animate-pulse">
-                            <span className="relative flex h-1.5 w-1.5">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90"></span>
-                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
-                            </span>
-                            NEW
+                    {/* Trip Header */}
+                    <div className="flex justify-between items-start mb-3 border-b border-slate-700/50 pb-3">
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${getTripTypeBadgeClass(reg.trip_type)}`}>
+                            {reg.trip_type}
                           </span>
+                          <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${statusMeta.badgeClass}`}>
+                            {statusMeta.label}
+                          </span>
+                          {isNew && (
+                            <span className="relative inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md animate-pulse">
+                              <span className="relative flex h-1.5 w-1.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90"></span>
+                                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
+                              </span>
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                        {reg.registration_code && (
+                          <p className="mt-1.5 inline-block rounded bg-slate-900/90 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300 border border-sky-500/30">
+                            ID: {reg.registration_code}
+                          </p>
                         )}
+                        <h3 className="text-lg font-bold text-white mt-1 leading-tight">{reg.trip_title}</h3>
+                        <p className="text-xs text-slate-400 mt-0.5">Registered: {formatDateIST(reg.created_at)}</p>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-sky-300 mt-1.5">
+                          <span>Start: <span className="text-white font-medium">{formatTripDate(reg.startDate)}</span></span>
+                          <span>End: <span className="text-white font-medium">{formatTripDate(reg.endDate)}</span></span>
+                        </div>
                       </div>
-                      {reg.registration_code && (
-                        <p className="mt-1.5 inline-block rounded bg-slate-900/90 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300 border border-sky-500/30">
-                          ID: {reg.registration_code}
-                        </p>
-                      )}
-                      <h3 className="text-lg font-bold text-white mt-1 leading-tight">{reg.trip_title}</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">Registered: {formatDateIST(reg.created_at)}</p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-sky-300 mt-1.5">
-                        <span>Start: <span className="text-white font-medium">{formatTripDate(reg.startDate)}</span></span>
-                        <span>End: <span className="text-white font-medium">{formatTripDate(reg.endDate)}</span></span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => handleExportPDF(reg)}
-                        disabled={exportingId === reg.id}
-                        className="text-slate-400 hover:text-sky-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md disabled:opacity-50"
-                        title="Export Registration PDF"
-                        aria-label="Export Registration PDF"
-                      >
-                        {exportingId === reg.id ? (
-                          <div className="w-3.5 h-3.5 border-2 border-sky-400/30 border-t-sky-400 rounded-full animate-spin" />
-                        ) : (
-                          <FaFileExport size={14} />
-                        )}
-                      </button>
-                      <button
-                        onClick={() => openEditModal(reg)}
-                        className="text-slate-400 hover:text-amber-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md"
-                        title="Edit Registration"
-                        aria-label="Edit Registration"
-                      >
-                        <FaEdit size={14} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(reg.id)}
-                        disabled={deletingId === reg.id}
-                        className="text-slate-500 hover:text-red-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md disabled:opacity-50"
-                        title="Delete Registration"
-                        aria-label="Delete Registration"
-                      >
-                        <FaTrash size={14} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* User Details */}
-                  <div className="space-y-2 flex-1">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-400">Name:</span>
-                      <span className="text-white font-medium">{reg.name}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-400">Age / Gender:</span>
-                      <span className="text-white">{reg.age} / {reg.gender}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-400">Blood Group:</span>
-                      <span className="text-white">{reg.blood_group || 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-400">Email:</span>
-                      <span className="text-sky-300 truncate ml-2">{reg.email}</span>
-                    </div>
-                    <div className="flex justify-between text-sm items-center">
-                      <span className="text-slate-400">WhatsApp:</span>
-                      <a href={`https://wa.me/${reg.whatsapp ? reg.whatsapp.replace(/\D/g, '') : ''}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-green-400 hover:text-green-300">
-                        <FaWhatsapp /> {reg.whatsapp || 'N/A'}
-                      </a>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-400">Emergency:</span>
-                      <span className="text-white">{reg.emergency_contact}</span>
-                    </div>
-
-                    <div className="mt-3 pt-2 border-t border-slate-700/50">
-                      <div className="flex flex-col gap-0.5 text-xs">
-                        <span className="text-slate-400">Institution: <span className="text-slate-300">{[reg.institution, reg.course ? `(${reg.course})` : ''].filter(Boolean).join(' ') || 'N/A'}</span></span>
-                        {reg.campus_name && (
-                          <span className="text-slate-400">Campus: <span className="text-slate-300">{reg.campus_name}</span></span>
-                        )}
-                        {reg.college_email && (
-                          <span className="text-slate-400 truncate">College Email: <span className="text-sky-300">{reg.college_email}</span></span>
-                        )}
-                        <span className="text-slate-400">Dept/Year: <span className="text-slate-300">{reg.department || 'N/A'}</span></span>
-                        <span className="text-slate-400">Roll No: <span className="text-slate-300">{reg.roll_number || 'N/A'}</span></span>
-                        <span className="text-slate-400">Pickup: <span className="text-slate-300 font-medium">{reg.pickup_drop}</span></span>
-                        {reg.tshirt_size && (
-                          <span className="text-slate-400">T-Shirt Size: <span className="text-sky-300 font-semibold">{reg.tshirt_size}</span></span>
-                        )}
-                        {reg.hobbies && (
-                          <span className="text-slate-400">Hobbies: <span className="text-slate-300">{reg.hobbies}</span></span>
-                        )}
-                        {reg.games && (
-                          <span className="text-slate-400">Games: <span className="text-slate-300">{reg.games}</span></span>
-                        )}
-                        {reg.referral_code && (
-                          <span className="text-slate-400">Referral: <span className="text-amber-300">{reg.referral_code}</span></span>
-                        )}
-                        <span className="text-slate-400">Medical: <span className="text-slate-300">{reg.medical_issue || 'None'}</span></span>
-                        <span className="text-slate-400">Friends: <span className="text-slate-300">{reg.friends_joining || 'None'}</span></span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => handleExportPDF(reg)}
+                          disabled={exportingId === reg.id}
+                          className="text-slate-400 hover:text-sky-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md disabled:opacity-50"
+                          title="Export Registration PDF"
+                          aria-label="Export Registration PDF"
+                        >
+                          {exportingId === reg.id ? (
+                            <div className="w-3.5 h-3.5 border-2 border-sky-400/30 border-t-sky-400 rounded-full animate-spin" />
+                          ) : (
+                            <FaFileExport size={14} />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => openEditModal(reg)}
+                          className="text-slate-400 hover:text-amber-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md"
+                          title="Edit Registration"
+                          aria-label="Edit Registration"
+                        >
+                          <FaEdit size={14} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(reg.id)}
+                          disabled={deletingId === reg.id}
+                          className="text-slate-500 hover:text-red-400 transition-colors p-1.5 hover:bg-slate-800 rounded-md disabled:opacity-50"
+                          title="Delete Registration"
+                          aria-label="Delete Registration"
+                        >
+                          <FaTrash size={14} />
+                        </button>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Payment & ID Info */}
-                  <div className="mt-4 pt-3 border-t border-sky-500/20">
-                    <div className="flex justify-between items-center mb-2 gap-2">
-                      <span className="text-xs text-slate-400">Transaction No:</span>
-                      <span className="text-xs font-mono text-yellow-400 truncate">{reg.transaction_no}</span>
-                    </div>
-                    <div className="flex justify-between items-center mb-3 gap-2">
-                      <span className="text-xs text-slate-400">Payment Status:</span>
-                      <select
-                        value={(reg.payment_status || 'pending').toLowerCase()}
-                        disabled={updatingStatusId === reg.id}
-                        onChange={(e) => handlePaymentStatusChange(reg, e.target.value)}
-                        className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-white focus:border-sky-500 focus:outline-none disabled:opacity-50"
-                      >
-                        {PAYMENT_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <button
-                        onClick={() => openSecureDocument(reg.payment_screenshot, 'Payment Screenshot')}
-                        className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-sky-500/10 border border-slate-700 hover:border-sky-500/50 rounded-lg text-sm font-medium text-sky-400 transition-colors"
-                      >
-                        <FaExternalLinkAlt size={12} /> View Payment Screenshot
-                      </button>
-                      {reg.adhar_id && (
-                        <button
-                          onClick={() => openSecureDocument(reg.adhar_id, 'Aadhaar / ID Proof')}
-                          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-emerald-500/10 border border-slate-700 hover:border-emerald-500/50 rounded-lg text-sm font-medium text-emerald-400 transition-colors"
-                        >
-                          <FaExternalLinkAlt size={12} /> View Aadhaar / ID
-                        </button>
-                      )}
-                      {reg.college_id_card && (
-                        <button
-                          onClick={() => openSecureDocument(reg.college_id_card, 'College ID Card')}
-                          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-indigo-500/10 border border-slate-700 hover:border-indigo-500/50 rounded-lg text-sm font-medium text-indigo-300 transition-colors"
-                        >
-                          <FaExternalLinkAlt size={12} /> View College ID
-                        </button>
-                      )}
-                      {reg.passport_photo && (
-                        <button
-                          onClick={() => openSecureDocument(reg.passport_photo, 'Passport Photo')}
-                          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-purple-500/10 border border-slate-700 hover:border-purple-500/50 rounded-lg text-sm font-medium text-purple-300 transition-colors"
-                        >
-                          <FaExternalLinkAlt size={12} /> View Passport Photo
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                    {/* User Details */}
+                    <div className="space-y-2 flex-1">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-400">Name:</span>
+                        <span className="text-white font-medium">{reg.name}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-400">Age / Gender:</span>
+                        <span className="text-white">{reg.age} / {reg.gender}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-400">Blood Group:</span>
+                        <span className="text-white">{reg.blood_group || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-400">Email:</span>
+                        <span className="text-sky-300 truncate ml-2">{reg.email}</span>
+                      </div>
+                      <div className="flex justify-between text-sm items-center">
+                        <span className="text-slate-400">WhatsApp:</span>
+                        <a href={`https://wa.me/${reg.whatsapp ? reg.whatsapp.replace(/\D/g, '') : ''}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-green-400 hover:text-green-300">
+                          <FaWhatsapp /> {reg.whatsapp || 'N/A'}
+                        </a>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-slate-400">Emergency:</span>
+                        <span className="text-white">{reg.emergency_contact}</span>
+                      </div>
 
-                </div>
+                      <div className="mt-3 pt-2 border-t border-slate-700/50">
+                        <div className="flex flex-col gap-0.5 text-xs">
+                          <span className="text-slate-400">Institution: <span className="text-slate-300">{[reg.institution, reg.course ? `(${reg.course})` : ''].filter(Boolean).join(' ') || 'N/A'}</span></span>
+                          {reg.campus_name && (
+                            <span className="text-slate-400">Campus: <span className="text-slate-300">{reg.campus_name}</span></span>
+                          )}
+                          {reg.college_email && (
+                            <span className="text-slate-400 truncate">College Email: <span className="text-sky-300">{reg.college_email}</span></span>
+                          )}
+                          <span className="text-slate-400">Dept/Year: <span className="text-slate-300">{reg.department || 'N/A'}</span></span>
+                          <span className="text-slate-400">Roll No: <span className="text-slate-300">{reg.roll_number || 'N/A'}</span></span>
+                          <span className="text-slate-400">Pickup: <span className="text-slate-300 font-medium">{reg.pickup_drop}</span></span>
+                          {reg.tshirt_size && (
+                            <span className="text-slate-400">T-Shirt Size: <span className="text-sky-300 font-semibold">{reg.tshirt_size}</span></span>
+                          )}
+                          {reg.hobbies && (
+                            <span className="text-slate-400">Hobbies: <span className="text-slate-300">{reg.hobbies}</span></span>
+                          )}
+                          {reg.games && (
+                            <span className="text-slate-400">Games: <span className="text-slate-300">{reg.games}</span></span>
+                          )}
+                          {reg.referral_code && (
+                            <span className="text-slate-400">Referral: <span className="text-amber-300">{reg.referral_code}</span></span>
+                          )}
+                          <span className="text-slate-400">Medical: <span className="text-slate-300">{reg.medical_issue || 'None'}</span></span>
+                          <span className="text-slate-400">Friends: <span className="text-slate-300">{reg.friends_joining || 'None'}</span></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Payment & ID Info */}
+                    <div className="mt-4 pt-3 border-t border-sky-500/20">
+                      <div className="flex justify-between items-center mb-2 gap-2">
+                        <span className="text-xs text-slate-400">Transaction No:</span>
+                        <span className="text-xs font-mono text-yellow-400 truncate">{reg.transaction_no}</span>
+                      </div>
+                      <div className="flex justify-between items-center mb-3 gap-2">
+                        <span className="text-xs text-slate-400">Payment Status:</span>
+                        <select
+                          value={(reg.payment_status || 'pending').toLowerCase()}
+                          disabled={updatingStatusId === reg.id}
+                          onChange={(e) => handlePaymentStatusChange(reg, e.target.value)}
+                          className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-white focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                        >
+                          {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <button
+                          onClick={() => openSecureDocument(reg.payment_screenshot, 'Payment Screenshot')}
+                          className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-sky-500/10 border border-slate-700 hover:border-sky-500/50 rounded-lg text-sm font-medium text-sky-400 transition-colors"
+                        >
+                          <FaExternalLinkAlt size={12} /> View Payment Screenshot
+                        </button>
+                        {reg.adhar_id && (
+                          <button
+                            onClick={() => openSecureDocument(reg.adhar_id, 'Aadhaar / ID Proof')}
+                            className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-emerald-500/10 border border-slate-700 hover:border-emerald-500/50 rounded-lg text-sm font-medium text-emerald-400 transition-colors"
+                          >
+                            <FaExternalLinkAlt size={12} /> View Aadhaar / ID
+                          </button>
+                        )}
+                        {reg.college_id_card && (
+                          <button
+                            onClick={() => openSecureDocument(reg.college_id_card, 'College ID Card')}
+                            className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-indigo-500/10 border border-slate-700 hover:border-indigo-500/50 rounded-lg text-sm font-medium text-indigo-300 transition-colors"
+                          >
+                            <FaExternalLinkAlt size={12} /> View College ID
+                          </button>
+                        )}
+                        {reg.passport_photo && (
+                          <button
+                            onClick={() => openSecureDocument(reg.passport_photo, 'Passport Photo')}
+                            className="w-full flex items-center justify-center gap-2 py-2 bg-slate-950/50 hover:bg-purple-500/10 border border-slate-700 hover:border-purple-500/50 rounded-lg text-sm font-medium text-purple-300 transition-colors"
+                          >
+                            <FaExternalLinkAlt size={12} /> View Passport Photo
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
                 );
               })}
             </div>
@@ -1324,6 +1322,7 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
                         <option value="S">S</option>
                         <option value="M">M</option>
                         <option value="L">L</option>
+                        <option value="XL">XL</option>
                       </select>
                     </div>
                     <div className="space-y-1">
@@ -1365,43 +1364,46 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
             </div>
           </div>
         </div>
-      )}
+      )
+      }
 
       {/* Image Popup Overlay */}
-      {selectedImage && (
-        <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90 p-4 sm:p-8"
-          onClick={() => setSelectedImage(null)}
-        >
-          <div className="relative max-w-3xl max-h-[90vh] w-full flex flex-col items-center justify-center gap-3" onClick={e => e.stopPropagation()}>
-            <div className="w-full flex items-center justify-between text-white">
-              <span className="text-sm font-semibold text-slate-200">{selectedImage.title}</span>
-              <div className="flex items-center gap-3">
-                <a
-                  href={selectedImage.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-sky-400 hover:text-sky-300 underline"
-                >
-                  Open Original
-                </a>
-                <button
-                  className="text-white hover:text-red-400 transition-colors p-1"
-                  onClick={() => setSelectedImage(null)}
-                >
-                  <FaTimes size={24} />
-                </button>
+      {
+        selectedImage && (
+          <div
+            className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90 p-4 sm:p-8"
+            onClick={() => setSelectedImage(null)}
+          >
+            <div className="relative max-w-3xl max-h-[90vh] w-full flex flex-col items-center justify-center gap-3" onClick={e => e.stopPropagation()}>
+              <div className="w-full flex items-center justify-between text-white">
+                <span className="text-sm font-semibold text-slate-200">{selectedImage.title}</span>
+                <div className="flex items-center gap-3">
+                  <a
+                    href={selectedImage.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-sky-400 hover:text-sky-300 underline"
+                  >
+                    Open Original
+                  </a>
+                  <button
+                    className="text-white hover:text-red-400 transition-colors p-1"
+                    onClick={() => setSelectedImage(null)}
+                  >
+                    <FaTimes size={24} />
+                  </button>
+                </div>
               </div>
+              <img
+                src={getBrowserSafeImageUrl(selectedImage.url, { width: 1400 })}
+                alt={selectedImage.title}
+                className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl border border-white/10"
+              />
             </div>
-            <img
-              src={getBrowserSafeImageUrl(selectedImage.url, { width: 1400 })}
-              alt={selectedImage.title}
-              className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl border border-white/10"
-            />
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 };
 

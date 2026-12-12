@@ -15,7 +15,7 @@ const UPI_ID = "9635181037@apl";
 const QR_IMAGE = "/qr.png";
 
 const CARNIVAL_PICKUP_POINTS = ['IIT Delhi', 'IIT Roorkee', 'Chandigarh'];
-const CARNIVAL_INSTITUTE_TYPES = ['IIT', 'NIT', 'IIIT', 'IIM'];
+const CARNIVAL_INSTITUTE_TYPES = ['IIT', 'NIT', 'IIIT', 'IIM', 'Alumni', 'Other College'];
 const CARNIVAL_SQUAD_GAMES = [
   'Volleyball',
   'Group Dance',
@@ -156,6 +156,9 @@ const RegistrationModal = () => {
   const [isCodeCopied, setIsCodeCopied] = useState(false);
 
   const isCarnival = selectedTrip?.type === 'inter_iit_2.0';
+  const isAlumni = isCarnival && formData.institute_type === 'Alumni';
+  const carnivalPackagePrice = isCarnival ? (isAlumni ? 8000 : 7500) : selectedTrip?.price;
+  const carnivalPackageLabel = isAlumni ? '8,000 (Alumni)' : '7,500';
 
   useEffect(() => {
     if (!isRegistrationModalOpen) {
@@ -375,6 +378,17 @@ const RegistrationModal = () => {
       ...(registrationData.roll_number
         ? [['Roll Number', registrationData.roll_number]]
         : []),
+      ...(registrationData.trip_type === 'inter_iit_2.0'
+        ? [
+            ['Travel Schedule', '22 Jan Departure (IIT Delhi) -> 23 Jan Manali Arrival'],
+            [
+              'Package Cost',
+              /\bAlumni\b/i.test(registrationData.institution || '')
+                ? '₹8,000 (Alumni)'
+                : '₹7,500',
+            ],
+          ]
+        : []),
       ...(registrationData.tshirt_size
         ? [['T-Shirt Size', registrationData.tshirt_size]]
         : []),
@@ -447,11 +461,11 @@ const RegistrationModal = () => {
 
     if (isCarnival) {
       if (!CARNIVAL_INSTITUTE_TYPES.includes(formData.institute_type)) {
-        toast.error('Only IIT, NIT, IIIT, and IIM students can register');
+        toast.error('Please select a valid Institute Category');
         return;
       }
-      if (!['S', 'M', 'L'].includes(formData.tshirt_size)) {
-        toast.error('Please select your T-Shirt size (S, M, or L)');
+      if (!['S', 'M', 'L', 'XL'].includes(formData.tshirt_size)) {
+        toast.error('Please select your T-Shirt size (S, M, L, XL)');
         return;
       }
       if (!collegeIdFile) {
@@ -508,12 +522,12 @@ const RegistrationModal = () => {
 
       const formattedGames = isCarnival
         ? [
-            squadPicked.length ? `Group/Squad: ${squadPicked.join(', ')}` : '',
-            soloPicked.length ? `Solo: ${soloPicked.join(', ')}` : '',
-            hasOtherGame ? `Other: ${otherGameText.trim()}` : '',
-          ]
-            .filter(Boolean)
-            .join(' | ')
+          squadPicked.length ? `Group/Squad: ${squadPicked.join(', ')}` : '',
+          soloPicked.length ? `Solo: ${soloPicked.join(', ')}` : '',
+          hasOtherGame ? `Other: ${otherGameText.trim()}` : '',
+        ]
+          .filter(Boolean)
+          .join(' | ')
         : null;
 
       const normalizedInstitution = isCarnival
@@ -548,17 +562,17 @@ const RegistrationModal = () => {
         payment_screenshot: imageUrl,
         ...(isCarnival
           ? {
-              registration_code: carnivalRegistrationCode,
-              campus_name: formData.campus_name.trim(),
-              college_email: formData.college_email.trim(),
-              college_id_card: collegeIdUrl,
-              passport_photo: passportPhotoUrl,
-              tshirt_size: formData.tshirt_size,
-              hobbies: formData.hobbies.trim(),
-              referral_code: formData.referral_code.trim() || null,
-              games: formattedGames,
-              payment_status: 'pending',
-            }
+            registration_code: carnivalRegistrationCode,
+            campus_name: formData.campus_name.trim(),
+            college_email: formData.college_email.trim(),
+            college_id_card: collegeIdUrl,
+            passport_photo: passportPhotoUrl,
+            tshirt_size: formData.tshirt_size,
+            hobbies: formData.hobbies.trim(),
+            referral_code: formData.referral_code.trim() || null,
+            games: formattedGames,
+            payment_status: 'pending',
+          }
           : {}),
       };
 
@@ -589,23 +603,26 @@ const RegistrationModal = () => {
             Blood_Group: formData.blood_group || 'Not provided',
             Trip: selectedTrip.title,
             Trip_Type: registrationData.trip_type,
-            Package_Price: selectedTrip.price ? `₹${selectedTrip.price}` : 'N/A',
+            Package_Price: isCarnival
+              ? `₹${carnivalPackagePrice}${isAlumni ? ' (Alumni)' : ''}`
+              : (selectedTrip.price ? `₹${selectedTrip.price}` : 'N/A'),
+            ...(isCarnival ? { Travel_Schedule: '22 Jan Departure from IIT Delhi • 23 Jan Manali Arrival' } : {}),
             Amount_Paid: `₹${payableAmount}`,
             Transaction_ID: formData.transaction_no,
             Pickup_Point: formData.pickup_drop,
             Institution: [normalizedInstitution, formData.course ? `(${formData.course})` : ''].filter(Boolean).join(' ') || 'Not provided',
             ...(isCarnival
               ? {
-                  Campus_Name: formData.campus_name,
-                  College_ID_Email: formData.college_email,
-                  College_ID_Card: collegeIdUrl,
-                  Passport_Photo: passportPhotoUrl,
-                  TShirt_Size: formData.tshirt_size,
-                  Hobbies: formData.hobbies,
-                  Games: formattedGames,
-                  Referral_Code: formData.referral_code || 'None',
-                  Payment_Status: 'pending',
-                }
+                Campus_Name: formData.campus_name,
+                College_ID_Email: formData.college_email,
+                College_ID_Card: collegeIdUrl,
+                Passport_Photo: passportPhotoUrl,
+                TShirt_Size: formData.tshirt_size,
+                Hobbies: formData.hobbies,
+                Games: formattedGames,
+                Referral_Code: formData.referral_code || 'None',
+                Payment_Status: 'pending',
+              }
               : {}),
             Department: formData.department || 'Not provided',
             Roll_Number: formData.roll_number || 'Not provided',
@@ -774,7 +791,7 @@ const RegistrationModal = () => {
             </h2>
             <p className="text-sky-400 text-xs sm:text-sm font-medium mt-0.5 truncate">
               {selectedTrip.title}
-              {isCarnival ? ' • 22–26 Jan 2027 • ₹7,500 / person' : ''}
+              {isCarnival ? ` • 22 Jan Dep. (IIT Delhi) → 23 Jan Manali Arrival • ₹${carnivalPackageLabel}` : ''}
             </p>
           </div>
           <button
@@ -824,7 +841,12 @@ const RegistrationModal = () => {
                   <div className="text-slate-400">Campus: <span className="text-white font-medium">{confirmedReceipt.registrationData.campus_name}</span></div>
                   <div className="text-slate-400">Pickup: <span className="text-white font-medium">{confirmedReceipt.registrationData.pickup_drop}</span></div>
                   <div className="text-slate-400">T-Shirt Size: <span className="text-sky-300 font-semibold">{confirmedReceipt.registrationData.tshirt_size}</span></div>
-                  <div className="text-slate-400">Status: <span className="text-amber-300 font-semibold">Pending Verification</span></div>
+                  <div className="text-slate-400">
+                    Package:{' '}
+                    <span className="text-white font-medium">
+                      ₹{/\bAlumni\b/i.test(confirmedReceipt.registrationData.institution || '') ? '8,000 (Alumni)' : '7,500'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -852,460 +874,479 @@ const RegistrationModal = () => {
               </div>
             </div>
           ) : (
-          <form id="registration-form" onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 space-y-7">
+            <form id="registration-form" onSubmit={handleSubmit} className="p-4 sm:p-6 md:p-8 space-y-7">
 
-            {isCarnival && (
-              <div className="rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-xs sm:text-sm text-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                  <span className="font-bold text-white">Eligibility:</span> Exclusively for <span className="font-bold text-sky-300">IIT, NIT, IIIT &amp; IIM</span> students.
-                </div>
-                <span className="inline-flex items-center self-start sm:self-auto rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-xs font-bold text-amber-300">
-                  Limited Seats • 20 per campus
-                </span>
-              </div>
-            )}
-
-            {/* Payment Section */}
-            <div className="bg-slate-800/50 border border-sky-500/20 rounded-xl p-4 sm:p-6">
-              <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-                <FaQrcode className="text-sky-400" /> Payment Details
-              </h3>
-
-              <div className="flex flex-col md:flex-row gap-6 sm:gap-8 items-start">
-                <div className="bg-white p-2 rounded-xl shrink-0 mx-auto md:mx-0">
-                  <img src={QR_IMAGE} alt="UPI QR Code" className="w-36 h-36 sm:w-40 sm:h-40 object-cover rounded-lg" />
-                </div>
-                <div className="flex-1 space-y-4 text-slate-300 w-full">
-                  <div className="flex flex-col gap-1">
-                    {selectedTrip.price && (
-                      isCarnival ? (
-                        <p className="text-sm text-slate-300">
-                          Total Carnival Package: <span className="text-white font-bold">₹{selectedTrip.price} per person</span>
-                        </p>
-                      ) : (
-                        <p className="text-sm text-slate-400">
-                          Total Trip Price: <span className="text-white line-through opacity-70 decoration-red-500/50">₹{selectedTrip.price}</span>
-                        </p>
-                      )
-                    )}
-                    <p className="text-sm text-sky-400 font-bold uppercase tracking-wider mt-1">Registration Advance</p>
-                    <p className="text-3xl sm:text-4xl font-black text-white">₹{payableAmount}</p>
+              {isCarnival && (
+                <div className="rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-xs sm:text-sm text-indigo-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="space-y-1">
+                    <div>
+                      <span className="font-bold text-white">Eligibility:</span> Open for{' '}
+                      <span className="font-bold text-sky-300">IIT, NIT, IIIT, IIM, Other Colleges</span> (₹7,500) &amp;{' '}
+                      <span className="font-bold text-amber-300">Alumni (₹8,000)</span>.
+                    </div>
+                    <div className="text-[11px] sm:text-xs text-sky-200">
+                      <span className="font-semibold text-white">Schedule:</span> 22 Jan Departure from IIT Delhi &bull; 23 Jan Manali Arrival (Till 26 Jan)
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm text-slate-400">UPI ID</p>
-                    <div className="flex items-center gap-3 mt-1">
-                      <p className="text-base sm:text-lg font-medium text-white tracking-wide select-all">{UPI_ID}</p>
-                      <button
-                        type="button"
-                        onClick={handleCopyUPI}
-                        className="text-slate-400 hover:text-sky-400 transition-colors p-1.5 bg-slate-800/80 rounded-md hover:bg-slate-700"
-                        title="Copy UPI ID"
-                      >
-                        {isCopied ? <FaCheck size={16} className="text-green-500" /> : <FaRegCopy size={16} />}
-                      </button>
+                  <span className="inline-flex items-center self-start sm:self-auto shrink-0 rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-xs font-bold text-amber-300">
+                    Limited Seats • 20 per campus
+                  </span>
+                </div>
+              )}
+
+              {/* Payment Section */}
+              <div className="bg-slate-800/50 border border-sky-500/20 rounded-xl p-4 sm:p-6">
+                <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                  <FaQrcode className="text-sky-400" /> Payment Details
+                </h3>
+
+                <div className="flex flex-col md:flex-row gap-6 sm:gap-8 items-start">
+                  <div className="bg-white p-2 rounded-xl shrink-0 mx-auto md:mx-0">
+                    <img src={QR_IMAGE} alt="UPI QR Code" className="w-36 h-36 sm:w-40 sm:h-40 object-cover rounded-lg" />
+                  </div>
+                  <div className="flex-1 space-y-4 text-slate-300 w-full">
+                    <div className="flex flex-col gap-1">
+                      {selectedTrip.price && (
+                        isCarnival ? (
+                          <div className="space-y-0.5">
+                            <p className="text-sm text-slate-300">
+                              Total Carnival Package:{' '}
+                              <span className={isAlumni ? 'text-amber-300 font-bold' : 'text-white font-bold'}>
+                                ₹{carnivalPackageLabel} per person
+                              </span>
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              Students: <span className="text-slate-200 font-semibold">₹7,500</span> &bull; Alumni:{' '}
+                              <span className="text-amber-300 font-semibold">₹8,000</span>
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-slate-400">
+                            Total Trip Price: <span className="text-white line-through opacity-70 decoration-red-500/50">₹{selectedTrip.price}</span>
+                          </p>
+                        )
+                      )}
+                      <p className="text-sm text-sky-400 font-bold uppercase tracking-wider mt-1">Registration Advance</p>
+                      <p className="text-3xl sm:text-4xl font-black text-white">₹{payableAmount}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-slate-400">UPI ID</p>
+                      <div className="flex items-center gap-3 mt-1">
+                        <p className="text-base sm:text-lg font-medium text-white tracking-wide select-all">{UPI_ID}</p>
+                        <button
+                          type="button"
+                          onClick={handleCopyUPI}
+                          className="text-slate-400 hover:text-sky-400 transition-colors p-1.5 bg-slate-800/80 rounded-md hover:bg-slate-700"
+                          title="Copy UPI ID"
+                        >
+                          {isCopied ? <FaCheck size={16} className="text-green-500" /> : <FaRegCopy size={16} />}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Personal Details */}
-            <div className="space-y-5">
-              <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">Personal Information</h3>
+              {/* Personal Details */}
+              <div className="space-y-5">
+                <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">Personal Information</h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Full Name *</label>
-                  <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="John Doe" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                  <div className="space-y-1">
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Full Name *</label>
+                    <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="John Doe" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 sm:gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Age *</label>
+                      <input required type="number" name="age" min="16" max="100" value={formData.age} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="21" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Gender *</label>
+                      <select required name="gender" value={formData.gender} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <option value="" disabled>Select</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Prefer not to say">Prefer not to say</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Age *</label>
-                    <input required type="number" name="age" min="16" max="100" value={formData.age} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="21" />
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">
+                      {isCarnival ? 'Mobile Number (WhatsApp) *' : 'WhatsApp Number *'}
+                    </label>
+                    <input required type="tel" name="whatsapp" value={formData.whatsapp} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="+91 9876543210" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Gender *</label>
-                    <select required name="gender" value={formData.gender} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Emergency Contact *</label>
+                    <input required type="tel" name="emergency_contact" value={formData.emergency_contact} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="+91 9123456789" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                  <div className="space-y-1">
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Email ID *</label>
+                    <input required type="email" name="email" value={formData.email} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="john@example.com" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Blood Group *</label>
+                    <select required name="blood_group" value={formData.blood_group} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
                       <option value="" disabled>Select</option>
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Prefer not to say">Prefer not to say</option>
-                      <option value="Other">Other</option>
+                      <option value="A+">A+</option>
+                      <option value="A-">A-</option>
+                      <option value="B+">B+</option>
+                      <option value="B-">B-</option>
+                      <option value="AB+">AB+</option>
+                      <option value="AB-">AB-</option>
+                      <option value="O+">O+</option>
+                      <option value="O-">O-</option>
+                      <option value="Not Known">Not Known</option>
                     </select>
                   </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">
-                    {isCarnival ? 'Mobile Number (WhatsApp) *' : 'WhatsApp Number *'}
-                  </label>
-                  <input required type="tel" name="whatsapp" value={formData.whatsapp} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="+91 9876543210" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Emergency Contact *</label>
-                  <input required type="tel" name="emergency_contact" value={formData.emergency_contact} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="+91 9123456789" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Email ID *</label>
-                  <input required type="email" name="email" value={formData.email} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="john@example.com" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Blood Group *</label>
-                  <select required name="blood_group" value={formData.blood_group} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                    <option value="" disabled>Select</option>
-                    <option value="A+">A+</option>
-                    <option value="A-">A-</option>
-                    <option value="B+">B+</option>
-                    <option value="B-">B-</option>
-                    <option value="AB+">AB+</option>
-                    <option value="AB-">AB-</option>
-                    <option value="O+">O+</option>
-                    <option value="O-">O-</option>
-                    <option value="Not Known">Not Known</option>
-                  </select>
-                </div>
-              </div>
-
-              {isCarnival && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">T-Shirt Size *</label>
-                    <select
-                      required
-                      name="tshirt_size"
-                      value={formData.tshirt_size}
-                      onChange={handleChange}
-                      className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none"
-                    >
-                      <option value="" disabled>Select Size (S / M / L)</option>
-                      <option value="S">S</option>
-                      <option value="M">M</option>
-                      <option value="L">L</option>
-                    </select>
+                {isCarnival && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">T-Shirt Size *</label>
+                      <select
+                        required
+                        name="tshirt_size"
+                        value={formData.tshirt_size}
+                        onChange={handleChange}
+                        className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                      >
+                        <option value="" disabled>Select Size</option>
+                        <option value="S">S</option>
+                        <option value="M">M</option>
+                        <option value="L">L</option>
+                        <option value="XL">XL</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Hobbies *</label>
+                      <input required type="text" name="hobbies" value={formData.hobbies} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. Trekking, Singing, Photography, Chess" />
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Hobbies *</label>
-                    <input required type="text" name="hobbies" value={formData.hobbies} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. Trekking, Singing, Photography, Chess" />
-                  </div>
-                </div>
-              )}
-
-              <ImageUploadField
-                label="Aadhaar ID / Other Valid ID Image *"
-                subtitle="Aadhaar / Govt ID"
-                file={adharIdFile}
-                preview={adharIdPreview}
-                previewError={adharPreviewError}
-                onPreviewError={() => setAdharPreviewError(true)}
-                onChange={handleAdharIdChange}
-              />
-            </div>
-
-            {isCarnival ? (
-              /* Carnival Academic & Institute Verification (Required) */
-              <div className="space-y-5">
-                <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">
-                  College / Institute Verification <span className="text-xs font-normal text-sky-400">(IIT / NIT / IIIT / IIM Only)</span>
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Institute Category *</label>
-                    <select required name="institute_type" value={formData.institute_type} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                      <option value="" disabled>Select IIT / NIT / IIIT / IIM</option>
-                      {CARNIVAL_INSTITUTE_TYPES.map((t) => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">College / Institute Name *</label>
-                    <input required type="text" name="institution" value={formData.institution} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. IIT Roorkee / NIT Trichy / IIM Bangalore" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Campus Name *</label>
-                    <input required type="text" name="campus_name" value={formData.campus_name} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. Roorkee Main Campus" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Branch / Department *</label>
-                    <input required type="text" name="department" value={formData.department} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. Computer Science, 3rd Year" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">College ID Email *</label>
-                    <input required type="email" name="college_email" value={formData.college_email} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. name@iitr.ac.in" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Roll Number</label>
-                    <input type="text" name="roll_number" value={formData.roll_number} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. 21114001" />
-                  </div>
-                </div>
+                )}
 
                 <ImageUploadField
-                  label="College ID Card Upload *"
-                  subtitle="College ID Card"
-                  file={collegeIdFile}
-                  preview={collegeIdPreview}
-                  previewError={collegeIdPreviewError}
-                  onPreviewError={() => setCollegeIdPreviewError(true)}
-                  onChange={handleCollegeIdChange}
-                />
-
-                <ImageUploadField
-                  label="Passport Size Photo Upload *"
-                  subtitle="Passport Photo"
-                  file={passportPhotoFile}
-                  preview={passportPhotoPreview}
-                  previewError={passportPhotoPreviewError}
-                  onPreviewError={() => setPassportPhotoPreviewError(true)}
-                  onChange={handlePassportPhotoChange}
+                  label="Aadhaar ID / Other Valid ID Image *"
+                  subtitle="Aadhaar / Govt ID"
+                  file={adharIdFile}
+                  preview={adharIdPreview}
+                  previewError={adharPreviewError}
+                  onPreviewError={() => setAdharPreviewError(true)}
+                  onChange={handleAdharIdChange}
                 />
               </div>
-            ) : (
-              /* Standard Trips: Academic / Professional Details (Optional) */
-              <div className="space-y-5">
-                <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">
-                  Academic / Professional Details <span className="text-sm font-normal text-slate-400">(Optional)</span>
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Course</label>
-                    <select name="course" value={formData.course} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                      <option value="">Select</option>
-                      <option value="UG">UG (Undergraduate)</option>
-                      <option value="PG">PG (Postgraduate)</option>
-                      <option value="Ph-D">Ph-D</option>
-                      <option value="Other">Other / Working Professional</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">College / Company Name</label>
-                    <input type="text" name="institution" value={formData.institution} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="IIT Delhi / Google" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Department and Year</label>
-                    <input type="text" name="department" value={formData.department} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Computer Science, 3rd Year" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Roll Number</label>
-                    <input type="text" name="roll_number" value={formData.roll_number} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. 21114001" />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Trip Logistics & Activities */}
-            <div className="space-y-5">
-              <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">
-                {isCarnival ? 'Logistics & Carnival Activities' : 'Trip Logistics'}
-              </h3>
 
               {isCarnival ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Pickup Point *</label>
-                    <select required name="pickup_drop" value={formData.pickup_drop} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
-                      <option value="" disabled>Select Pickup Point</option>
-                      {CARNIVAL_PICKUP_POINTS.map((pt) => (
-                        <option key={pt} value={pt}>{pt}</option>
-                      ))}
-                    </select>
+                /* Carnival Academic & Institute Verification (Required) */
+                <div className="space-y-5">
+                  <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                    College / Institute Verification{' '}
+                    <span className="text-xs font-normal text-sky-400">(IIT / NIT / IIIT / IIM / Alumni / Other College)</span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Institute Category *</label>
+                      <select required name="institute_type" value={formData.institute_type} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <option value="" disabled>Select Category</option>
+                        {CARNIVAL_INSTITUTE_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t === 'Alumni' ? 'Alumni (₹8,000)' : t}
+                          </option>
+                        ))}
+                      </select>
+                      {isAlumni && (
+                        <p className="text-[11px] font-semibold text-amber-300 mt-1">
+                          Alumni category selected — total package cost is ₹8,000 per person.
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">College / Institute Name *</label>
+                      <input required type="text" name="institution" value={formData.institution} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. IIT Roorkee / NIT Trichy / IIM Bangalore" />
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Referral Code (Optional)</label>
-                    <input type="text" name="referral_code" value={formData.referral_code} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Enter referral code if any" />
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Campus Name *</label>
+                      <input required type="text" name="campus_name" value={formData.campus_name} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. Roorkee Main Campus" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Branch / Department *</label>
+                      <input required type="text" name="department" value={formData.department} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. Computer Science, 3rd Year" />
+                    </div>
                   </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">College ID Email *</label>
+                      <input required type="email" name="college_email" value={formData.college_email} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. name@iitr.ac.in" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Roll Number</label>
+                      <input type="text" name="roll_number" value={formData.roll_number} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. 21114001" />
+                    </div>
+                  </div>
+
+                  <ImageUploadField
+                    label="College ID Card Upload *"
+                    subtitle="College ID Card"
+                    file={collegeIdFile}
+                    preview={collegeIdPreview}
+                    previewError={collegeIdPreviewError}
+                    onPreviewError={() => setCollegeIdPreviewError(true)}
+                    onChange={handleCollegeIdChange}
+                  />
+
+                  <ImageUploadField
+                    label="Passport Size Photo Upload *"
+                    subtitle="Passport Photo"
+                    file={passportPhotoFile}
+                    preview={passportPhotoPreview}
+                    previewError={passportPhotoPreviewError}
+                    onPreviewError={() => setPassportPhotoPreviewError(true)}
+                    onChange={handlePassportPhotoChange}
+                  />
                 </div>
               ) : (
-                <div className="space-y-1">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Pickup/Drop Location *</label>
-                  <div className="relative">
-                    <input
-                      required
-                      type="text"
-                      name="pickup_drop"
-                      list="pickup-options"
-                      value={formData.pickup_drop}
-                      onChange={handleChange}
-                      className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none"
-                      placeholder={selectedTrip?.pickupDrop ? `e.g. ${selectedTrip.pickupDrop}` : "Enter preferred pickup location"}
-                    />
-                    {pickupOptions.length > 0 && (
-                      <datalist id="pickup-options">
-                        {pickupOptions.map((opt, i) => (
-                          <option key={i} value={opt} />
-                        ))}
-                      </datalist>
-                    )}
+                /* Standard Trips: Academic / Professional Details (Optional) */
+                <div className="space-y-5">
+                  <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                    Academic / Professional Details <span className="text-sm font-normal text-slate-400">(Optional)</span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Course</label>
+                      <select name="course" value={formData.course} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <option value="">Select</option>
+                        <option value="UG">UG (Undergraduate)</option>
+                        <option value="PG">PG (Postgraduate)</option>
+                        <option value="Ph-D">Ph-D</option>
+                        <option value="Other">Other / Working Professional</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">College / Company Name</label>
+                      <input type="text" name="institution" value={formData.institution} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="IIT Delhi / Google" />
+                    </div>
                   </div>
-                  {pickupOptions.length > 0 && (
-                    <p className="text-xs text-slate-400 mt-1">Available options: <span className="text-sky-400 font-medium">{pickupOptions.join(' / ')}</span>. You can select one.</p>
-                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Department and Year</label>
+                      <input type="text" name="department" value={formData.department} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Computer Science, 3rd Year" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Roll Number</label>
+                      <input type="text" name="roll_number" value={formData.roll_number} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. 21114001" />
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {isCarnival && (
-                <div className="space-y-4">
-                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider block">
-                    Which games would you like to participate in? * <span className="text-slate-400 font-normal normal-case">(Select multiple)</span>
-                  </label>
+              {/* Trip Logistics & Activities */}
+              <div className="space-y-5">
+                <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">
+                  {isCarnival ? 'Logistics & Carnival Activities' : 'Trip Logistics'}
+                </h3>
 
-                  {/* Group / Squad Games */}
-                  <div className="rounded-xl border border-indigo-500/25 bg-slate-950/40 p-3.5 sm:p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                        Squad / Group Games
-                      </span>
-                      <span className="text-[11px] text-slate-400">Team / Pair</span>
+                {isCarnival ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Pickup Point *</label>
+                      <select required name="pickup_drop" value={formData.pickup_drop} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none">
+                        <option value="" disabled>Select Pickup Point</option>
+                        {CARNIVAL_PICKUP_POINTS.map((pt) => (
+                          <option key={pt} value={pt}>{pt}</option>
+                        ))}
+                      </select>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {CARNIVAL_SQUAD_GAMES.map((game) => {
-                        const key = `squad:${game}`;
-                        const isChecked = selectedGames.includes(key);
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => toggleGameSelection(key)}
-                            className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs sm:text-sm font-medium transition-colors ${
-                              isChecked
-                                ? 'border-indigo-400 bg-indigo-500/20 text-white'
-                                : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
-                            }`}
-                          >
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                                isChecked ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-500'
-                              }`}
-                            >
-                              {isChecked && <FaCheck />}
-                            </span>
-                            <span>{game}</span>
-                          </button>
-                        );
-                      })}
+                    <div className="space-y-1">
+                      <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Referral Code (Optional)</label>
+                      <input type="text" name="referral_code" value={formData.referral_code} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Enter referral code if any" />
                     </div>
                   </div>
-
-                  {/* Solo Games */}
-                  <div className="rounded-xl border border-emerald-500/25 bg-slate-950/40 p-3.5 sm:p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                        Solo Games
-                      </span>
-                      <span className="text-[11px] text-slate-400">Individual</span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {CARNIVAL_SOLO_GAMES.map((game) => {
-                        const key = `solo:${game}`;
-                        const isChecked = selectedGames.includes(key);
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => toggleGameSelection(key)}
-                            className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs sm:text-sm font-medium transition-colors ${
-                              isChecked
-                                ? 'border-emerald-400 bg-emerald-500/20 text-white'
-                                : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
-                            }`}
-                          >
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                                isChecked ? 'border-emerald-400 bg-emerald-500 text-white' : 'border-slate-500'
-                              }`}
-                            >
-                              {isChecked && <FaCheck />}
-                            </span>
-                            <span>{game}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Other Option */}
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleGameSelection('Other')}
-                      className={`inline-flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors ${
-                        selectedGames.includes('Other')
-                          ? 'border-sky-400 bg-sky-500/20 text-white'
-                          : 'border-slate-700 bg-slate-950/50 text-slate-300 hover:border-slate-500'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                          selectedGames.includes('Other') ? 'border-sky-400 bg-sky-500 text-white' : 'border-slate-500'
-                        }`}
-                      >
-                        {selectedGames.includes('Other') && <FaCheck />}
-                      </span>
-                      <span>Other (Specify)</span>
-                    </button>
-
-                    {selectedGames.includes('Other') && (
+                ) : (
+                  <div className="space-y-1">
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Pickup/Drop Location *</label>
+                    <div className="relative">
                       <input
                         required
                         type="text"
-                        value={otherGameText}
-                        onChange={(e) => setOtherGameText(e.target.value)}
-                        className="w-full bg-slate-950/50 border border-sky-500/50 text-white rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none"
-                        placeholder="Specify other game / activity you'd like to join"
+                        name="pickup_drop"
+                        list="pickup-options"
+                        value={formData.pickup_drop}
+                        onChange={handleChange}
+                        className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                        placeholder={selectedTrip?.pickupDrop ? `e.g. ${selectedTrip.pickupDrop}` : "Enter preferred pickup location"}
                       />
+                      {pickupOptions.length > 0 && (
+                        <datalist id="pickup-options">
+                          {pickupOptions.map((opt, i) => (
+                            <option key={i} value={opt} />
+                          ))}
+                        </datalist>
+                      )}
+                    </div>
+                    {pickupOptions.length > 0 && (
+                      <p className="text-xs text-slate-400 mt-1">Available options: <span className="text-sky-400 font-medium">{pickupOptions.join(' / ')}</span>. You can select one.</p>
                     )}
                   </div>
+                )}
+
+                {isCarnival && (
+                  <div className="space-y-4">
+                    <label className="text-slate-300 text-xs font-bold uppercase tracking-wider block">
+                      Which games would you like to participate in? * <span className="text-slate-400 font-normal normal-case">(Select multiple)</span>
+                    </label>
+
+                    {/* Group / Squad Games */}
+                    <div className="rounded-xl border border-indigo-500/25 bg-slate-950/40 p-3.5 sm:p-4 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                          Squad / Group Games
+                        </span>
+                        <span className="text-[11px] text-slate-400">Team / Pair</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {CARNIVAL_SQUAD_GAMES.map((game) => {
+                          const key = `squad:${game}`;
+                          const isChecked = selectedGames.includes(key);
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => toggleGameSelection(key)}
+                              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs sm:text-sm font-medium transition-colors ${isChecked
+                                ? 'border-indigo-400 bg-indigo-500/20 text-white'
+                                : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                                }`}
+                            >
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${isChecked ? 'border-indigo-400 bg-indigo-500 text-white' : 'border-slate-500'
+                                  }`}
+                              >
+                                {isChecked && <FaCheck />}
+                              </span>
+                              <span>{game}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Solo Games */}
+                    <div className="rounded-xl border border-emerald-500/25 bg-slate-950/40 p-3.5 sm:p-4 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                          Solo Games
+                        </span>
+                        <span className="text-[11px] text-slate-400">Individual</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {CARNIVAL_SOLO_GAMES.map((game) => {
+                          const key = `solo:${game}`;
+                          const isChecked = selectedGames.includes(key);
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => toggleGameSelection(key)}
+                              className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs sm:text-sm font-medium transition-colors ${isChecked
+                                ? 'border-emerald-400 bg-emerald-500/20 text-white'
+                                : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                                }`}
+                            >
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${isChecked ? 'border-emerald-400 bg-emerald-500 text-white' : 'border-slate-500'
+                                  }`}
+                              >
+                                {isChecked && <FaCheck />}
+                              </span>
+                              <span>{game}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Other Option */}
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleGameSelection('Other')}
+                        className={`inline-flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors ${selectedGames.includes('Other')
+                          ? 'border-sky-400 bg-sky-500/20 text-white'
+                          : 'border-slate-700 bg-slate-950/50 text-slate-300 hover:border-slate-500'
+                          }`}
+                      >
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${selectedGames.includes('Other') ? 'border-sky-400 bg-sky-500 text-white' : 'border-slate-500'
+                            }`}
+                        >
+                          {selectedGames.includes('Other') && <FaCheck />}
+                        </span>
+                        <span>Other (Specify)</span>
+                      </button>
+
+                      {selectedGames.includes('Other') && (
+                        <input
+                          required
+                          type="text"
+                          value={otherGameText}
+                          onChange={(e) => setOtherGameText(e.target.value)}
+                          className="w-full bg-slate-950/50 border border-sky-500/50 text-white rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                          placeholder="Specify other game / activity you'd like to join"
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Medical Issues (If Any)</label>
+                  <input type="text" name="medical_issue" value={formData.medical_issue} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Asthma, Motion Sickness, etc. (Leave blank if none)" />
                 </div>
-              )}
 
-              <div className="space-y-1">
-                <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Medical Issues (If Any)</label>
-                <input type="text" name="medical_issue" value={formData.medical_issue} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="Asthma, Motion Sickness, etc. (Leave blank if none)" />
+                <div className="space-y-1">
+                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Friends Joining With You?</label>
+                  <input type="text" name="friends_joining" value={formData.friends_joining} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="List names (Leave blank if none)" />
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Friends Joining With You?</label>
-                <input type="text" name="friends_joining" value={formData.friends_joining} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="List names (Leave blank if none)" />
+              {/* Verification */}
+              <div className="space-y-5">
+                <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">Payment Verification</h3>
+
+                <div className="space-y-1">
+                  <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Transaction Number *</label>
+                  <input required type="text" name="transaction_no" value={formData.transaction_no} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. UPI Ref No: 312345678901" />
+                </div>
+
+                <ImageUploadField
+                  label="Payment Screenshot *"
+                  subtitle="payment screenshot"
+                  file={paymentScreenshot}
+                  preview={screenshotPreview}
+                  previewError={screenshotPreviewError}
+                  onPreviewError={() => setScreenshotPreviewError(true)}
+                  onChange={handleImageChange}
+                />
               </div>
-            </div>
 
-            {/* Verification */}
-            <div className="space-y-5">
-              <h3 className="text-lg font-bold text-white border-b border-white/10 pb-2">Payment Verification</h3>
-
-              <div className="space-y-1">
-                <label className="text-slate-300 text-xs font-bold uppercase tracking-wider">Transaction Number *</label>
-                <input required type="text" name="transaction_no" value={formData.transaction_no} onChange={handleChange} className="w-full bg-slate-950/50 border border-slate-700 text-white rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-sky-500 focus:outline-none" placeholder="e.g. UPI Ref No: 312345678901" />
-              </div>
-
-              <ImageUploadField
-                label="Payment Screenshot *"
-                subtitle="payment screenshot"
-                file={paymentScreenshot}
-                preview={screenshotPreview}
-                previewError={screenshotPreviewError}
-                onPreviewError={() => setScreenshotPreviewError(true)}
-                onChange={handleImageChange}
-              />
-            </div>
-
-          </form>
+            </form>
           )}
         </div>
 

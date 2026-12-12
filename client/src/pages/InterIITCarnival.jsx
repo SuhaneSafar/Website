@@ -60,12 +60,14 @@ const EVENT = {
   name: 'Adventure Carnival 2.0 – Manali 2027',
   shortName: 'Inter IIT Carnival 2.0',
   dates: '22–26 Jan 2027',
+  travelSchedule: '22 Jan Departure (IIT Delhi) • 23 Jan Manali Arrival',
   deadline: '1st January 2027',
   place: 'Manali, Himachal Pradesh',
   packagePrice: '7,500',
+  alumniPrice: '8,000',
   pickupPoints: 'IIT Delhi, IIT Roorkee & Chandigarh',
   seatLimit: 'Only 20 seats / campus',
-  eligibility: 'IIT, NIT, IIIT & IIM Students Only',
+  eligibility: 'IIT, NIT, IIIT, IIM, Other Colleges & Alumni',
 };
 
 const CARNIVAL_TRIP_DATA = {
@@ -73,6 +75,7 @@ const CARNIVAL_TRIP_DATA = {
   type: 'inter_iit_2.0',
   title: 'Inter IIT Carnival 2.0',
   price: '7500',
+  alumniPrice: '8000',
   pickupDrop: 'IIT Delhi | IIT Roorkee | Chandigarh',
   duration: '5 Days',
   startDate: '2027-01-22',
@@ -80,8 +83,16 @@ const CARNIVAL_TRIP_DATA = {
 };
 
 const eventHighlights = [
-  { label: 'Total Cost', value: `₹${EVENT.packagePrice} / person`, icon: <FaRupeeSign /> },
-  { label: 'Dates & Deadline', value: `${EVENT.dates} • Reg by 1 Jan`, icon: <FaCalendarAlt /> },
+  {
+    label: 'Package Cost',
+    value: `₹${EVENT.packagePrice} Students • ₹${EVENT.alumniPrice} Alumni`,
+    icon: <FaRupeeSign />,
+  },
+  {
+    label: 'Dates & Travel',
+    value: '22 Jan Dep. (IIT Delhi) → 23 Jan Manali Arrival (Till 26 Jan)',
+    icon: <FaCalendarAlt />,
+  },
   { label: 'Pickup Points', value: EVENT.pickupPoints, icon: <FaBus /> },
   { label: 'Eligibility & Limit', value: `${EVENT.eligibility} • ${EVENT.seatLimit}`, icon: <FaGraduationCap /> },
 ];
@@ -109,16 +120,25 @@ const manaliSpots = [
 
 const itinerary = [
   {
-    day: 'Day 1 · 22 Jan',
-    title: 'Arrival in Manali',
+    day: '22 Jan · Departure',
+    title: 'Departure from IIT Delhi',
     items: [
-      'Arrive in Manali and hotel check-in',
-      'Rest and freshen up after the overnight journey',
-      'Evening bonfire, ice-breakers & squad formation',
+      '22 January departure from IIT Delhi',
+      'En-route pickups from IIT Roorkee & Chandigarh',
+      'Overnight journey towards Manali with co-travelers',
     ],
   },
   {
-    day: 'Day 2 · 23 Jan',
+    day: 'Day 1 · 23 Jan',
+    title: 'Manali Arrival & Check-in',
+    items: [
+      '23 January arrival in Manali and hotel check-in',
+      'Rest and freshen up after the overnight mountain journey',
+      'Evening bonfire night, ice-breakers & squad formation',
+    ],
+  },
+  {
+    day: 'Day 2 · 24 Jan',
     title: 'Solang Valley Snow Day',
     items: [
       'Full day at Solang Valley & Anjani Mahadev',
@@ -127,25 +147,16 @@ const itinerary = [
     ],
   },
   {
-    day: 'Day 3 · 24 Jan',
-    title: 'Atal Tunnel & Sissu / Koksar',
+    day: 'Day 3 · 25 Jan',
+    title: 'Atal Tunnel, Sissu & Local Manali',
     items: [
-      'Drive through Atal Tunnel to Sissu / Koksar (weather permitting)',
-      'Snow photography & group reels',
-      'Candlelight dinner & DJ night party',
+      'Drive through Atal Tunnel to Sissu / Koksar (weather permitting) & Hadimba / Manu Temple',
+      'Old Manali cafes, Mall Road & cultural competitions',
+      'Candlelight dinner, DJ night & prize distribution',
     ],
   },
   {
-    day: 'Day 4 · 25 Jan',
-    title: 'Local Manali & Grand Finale',
-    items: [
-      'Hadimba Temple, Manu Temple, Old Manali & Beas River cafes',
-      'Mall Road shopping & cultural competitions',
-      'Medal distribution, trophies & closing ceremony',
-    ],
-  },
-  {
-    day: 'Day 5 · 26 Jan',
+    day: 'Day 4 · 26 Jan',
     title: 'Kullu / Kasol / Manikaran & Return',
     items: [
       'Breakfast & check-out from Manali',
@@ -195,7 +206,7 @@ const rewards = [
 const contacts = [
   { name: 'Sutikshan', phone: '+91 93404 58478' },
   { name: 'Ronny', phone: '+91 77479 06173' },
-  { name: 'Carnival Desk', phone: '+91 90797 65817' },
+  { name: 'Himanshu', phone: '+91 90797 65817' },
 ];
 
 const readStoredRegistration = () => {
@@ -491,8 +502,8 @@ const InterIITCarnival = () => {
     <div className="min-h-screen bg-[#f4f8ff] text-slate-900">
       <MetaData
         title="Adventure Carnival 2.0 – Manali 2027 | Inter IIT | Suhane Safar"
-        description="Adventure Carnival 2.0 in Manali (22–26 Jan 2027) at ₹7,500 per person. Exclusively for IIT, NIT, IIIT & IIM students. Limited 20 seats per campus."
-        keywords="Inter IIT Carnival 2.0, Adventure Carnival 2.0, Suhane Safar, Manali 2027, IIT NIT IIIT IIM"
+        description="Adventure Carnival 2.0 in Manali (22 Jan departure from IIT Delhi, 23 Jan Manali arrival, till 26 Jan 2027) at ₹7,500 (Students) and ₹8,000 (Alumni). Open for IIT, NIT, IIIT, IIM, Other Colleges & Alumni."
+        keywords="Inter IIT Carnival 2.0, Adventure Carnival 2.0, Suhane Safar, Manali 2027, IIT NIT IIIT IIM Alumni"
         image="https://suhanesafar.com/Images/manali-main.png"
         url="https://suhanesafar.com/inter-iit-carnival"
       />
@@ -516,7 +527,7 @@ const InterIITCarnival = () => {
               </h1>
 
               <p className="mt-2.5 max-w-xl text-xs leading-relaxed text-slate-700 sm:text-sm sm:leading-6">
-                5 days of snow adventures, special nights, squad &amp; solo competitions across Manali, Solang &amp; Atal Tunnel — hosted by Suhane Safar.
+                22 Jan departure from IIT Delhi &bull; 23 Jan Manali arrival. Snow adventures, special nights, squad &amp; solo games across Manali, Solang &amp; Atal Tunnel — ₹7,500 (Students) &bull; ₹8,000 (Alumni).
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
@@ -673,7 +684,7 @@ const InterIITCarnival = () => {
                       />
                       <div className="relative flex items-center justify-between gap-2">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-900/80">
-                          50K Prize Worth • 5 Days / 4 Nights
+                          22 Jan IIT Delhi Dep. &bull; 23 Jan Manali Arrival
                         </p>
                         <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold text-white">
                           Join <FaArrowRight size={8} className="transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -681,7 +692,7 @@ const InterIITCarnival = () => {
                       </div>
                       <p className="relative mt-0.5 text-lg font-black sm:text-xl">Registrations Open</p>
                       <p className="relative mt-0.5 text-xs font-medium text-slate-900/85">
-                        Book with ₹2,000 advance • Instant Registration ID &amp; PDF receipt
+                        ₹7,500 Students &bull; ₹8,000 Alumni &bull; Book with ₹2,000 advance
                       </p>
                     </button>
 
@@ -1092,7 +1103,7 @@ const InterIITCarnival = () => {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
               20 Seats / Campus
             </span>
-            <span className="text-xs font-extrabold text-white">Manali 2027 • ₹7,500</span>
+            <span className="text-xs font-extrabold text-white">Manali 2027 • ₹7.5K / ₹8K Alumni</span>
           </div>
           <button
             type="button"
