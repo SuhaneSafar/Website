@@ -18,13 +18,21 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaCalendarAlt,
-  FaUsers,
 } from "react-icons/fa";
 
 // Import Swiper styles
 import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
+
+const formatDate = (value) => {
+  if (!value) return "TBA";
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return value;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+};
+
+const hasItems = (arr) => Array.isArray(arr) && arr.length > 0;
 
 const UpcomingAdventures = () => {
   const { openRegistrationModal } = useRegistration();
@@ -204,8 +212,18 @@ const UpcomingAdventures = () => {
                   {/* Enhanced gradient overlay */}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
 
+                  {/* Start / End date badge */}
+                  {(event.startDate || event.endDate) && (
+                    <div className="absolute top-4 left-4 z-10 flex items-center gap-1.5 bg-black/55 backdrop-blur-sm text-white text-[11px] font-semibold px-2.5 py-1 rounded-full shadow">
+                      <FaCalendarAlt className="text-sky-300" size={10} />
+                      {event.startDate && <span>{formatDate(event.startDate)}</span>}
+                      {event.startDate && event.endDate && <span className="text-white/60">→</span>}
+                      {event.endDate && <span>{formatDate(event.endDate)}</span>}
+                    </div>
+                  )}
+
                   {isAdmin && (
-                    <div className="absolute top-4 left-4 flex gap-2 z-20">
+                    <div className="absolute top-14 left-4 flex gap-2 z-20">
                       <button 
                         onClick={(e) => openEditModal(e, event)}
                         className="bg-white/90 hover:bg-white text-sky-600 p-2 rounded-full shadow-md transition-transform hover:scale-110"
@@ -224,22 +242,28 @@ const UpcomingAdventures = () => {
                   )}
 
                   {/* Price badge */}
-                  <div className="absolute top-4 right-4 bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold px-3 py-1 rounded-full text-sm shadow-lg">
-                    ₹{event.price || 'TBA'}
-                  </div>
+                  {event.price && (
+                    <div className="absolute top-4 right-4 bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold px-3 py-1 rounded-full text-sm shadow-lg">
+                      ₹{event.price}
+                    </div>
+                  )}
 
                   {/* Title and location overlay */}
                   <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
                     <h3 className="text-2xl font-bold drop-shadow-lg mb-3 leading-tight">{event.title}</h3>
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center text-white/90 text-sm">
-                        <FaMapMarkerAlt className="mr-2 text-blue-300" />
-                        <span className="font-medium">{event.pickupDrop}</span>
-                      </div>
-                      <div className="flex items-center text-white/90 text-sm">
-                        <FaClock className="mr-2 text-green-300" />
-                        <span className="font-medium">{event.duration}</span>
-                      </div>
+                      {event.pickupDrop && (
+                        <div className="flex items-center text-white/90 text-sm">
+                          <FaMapMarkerAlt className="mr-2 text-blue-300" />
+                          <span className="font-medium">{event.pickupDrop}</span>
+                        </div>
+                      )}
+                      {event.duration && (
+                        <div className="flex items-center text-white/90 text-sm">
+                          <FaClock className="mr-2 text-green-300" />
+                          <span className="font-medium">{event.duration}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -389,39 +413,44 @@ const UpcomingAdventures = () => {
 
               <div className="absolute bottom-6 left-6 right-6 text-white">
                 <h3 className="text-3xl md:text-4xl font-black mb-2 drop-shadow-lg">{selectedEvent.title}</h3>
-                <div className="flex items-center text-white/90 text-lg">
-                  <FaMapMarkerAlt className="mr-2 text-blue-300" />
-                  <span className="font-medium">{selectedEvent.pickupDrop}</span>
-                </div>
+                {selectedEvent.pickupDrop && (
+                  <div className="flex items-center text-white/90 text-lg">
+                    <FaMapMarkerAlt className="mr-2 text-blue-300" />
+                    <span className="font-medium">{selectedEvent.pickupDrop}</span>
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Modal Content */}
             <div className="flex-1 overflow-y-auto p-6 md:p-8">
               {/* Overview */}
-              <div className="mb-8">
-                <p className="text-gray-700 text-lg leading-relaxed">{selectedEvent.overview}</p>
-              </div>
+              {selectedEvent.overview && (
+                <div className="mb-8">
+                  <p className="text-gray-700 text-lg leading-relaxed">{selectedEvent.overview}</p>
+                </div>
+              )}
 
               {/* Quick Info Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                <div className="bg-gradient-to-br from-sky-50 to-sky-100 rounded-xl p-4 text-center">
-                  <FaClock className="text-sky-600 text-2xl mx-auto mb-2" />
-                  <div className="font-semibold text-blue-900">Duration</div>
-                  <div className="text-blue-700">{selectedEvent.duration}</div>
-                </div>
-                <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 text-center">
-                  <FaUsers className="text-green-600 text-2xl mx-auto mb-2" />
-                  <div className="font-semibold text-green-900">Group Size</div>
-                  <div className="text-green-700">8-15 People</div>
-                </div>
-                <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-xl p-4 text-center">
-                  <FaStar className="text-yellow-600 text-2xl mx-auto mb-2" />
-                  <div className="font-semibold text-yellow-900">Rating</div>
-                  <div className="text-yellow-700 flex items-center justify-center gap-1">
-                    4.8 <FaStar className="text-yellow-500 text-sm" />
+              <div className="grid grid-cols-2 gap-3 md:gap-4 mb-8">
+                {(selectedEvent.startDate || selectedEvent.endDate) && (
+                  <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-4 text-center">
+                    <FaCalendarAlt className="text-purple-600 text-2xl mx-auto mb-2" />
+                    <div className="font-semibold text-purple-900">Dates</div>
+                    <div className="text-purple-700 text-sm leading-snug">
+                      {selectedEvent.startDate && <div>{formatDate(selectedEvent.startDate)}</div>}
+                      {selectedEvent.startDate && selectedEvent.endDate && <div className="text-purple-400 text-xs">to</div>}
+                      {selectedEvent.endDate && <div>{formatDate(selectedEvent.endDate)}</div>}
+                    </div>
                   </div>
-                </div>
+                )}
+                {selectedEvent.duration && (
+                  <div className="bg-gradient-to-br from-sky-50 to-sky-100 rounded-xl p-4 text-center">
+                    <FaClock className="text-sky-600 text-2xl mx-auto mb-2" />
+                    <div className="font-semibold text-blue-900">Duration</div>
+                    <div className="text-blue-700">{selectedEvent.duration}</div>
+                  </div>
+                )}
               </div>
 
               {/* Gallery */}
@@ -449,94 +478,104 @@ const UpcomingAdventures = () => {
               )}
 
               {/* Inclusions & Exclusions */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl p-6 border border-green-100">
-                  <div className="flex items-center gap-3 font-bold text-green-800 mb-4 text-lg">
-                    <div className="bg-green-500 rounded-full p-2">
-                      <FaCheckCircle className="text-white" />
+              {(hasItems(selectedEvent.inclusions) || hasItems(selectedEvent.exclusions)) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                  {hasItems(selectedEvent.inclusions) && (
+                    <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl p-6 border border-green-100">
+                      <div className="flex items-center gap-3 font-bold text-green-800 mb-4 text-lg">
+                        <div className="bg-green-500 rounded-full p-2">
+                          <FaCheckCircle className="text-white" />
+                        </div>
+                        What's Included
+                      </div>
+                      <ul className="space-y-2">
+                        {selectedEvent.inclusions.map((item, i) => (
+                          <li key={i} className="flex items-start gap-2 text-green-700">
+                            <FaCheckCircle className="text-green-500 mt-1 flex-shrink-0" size={12} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    What's Included
-                  </div>
-                  <ul className="space-y-2">
-                    {selectedEvent.inclusions.map((item, i) => (
-                      <li key={i} className="flex items-start gap-2 text-green-700">
-                        <FaCheckCircle className="text-green-500 mt-1 flex-shrink-0" size={12} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                  )}
 
-                <div className="bg-gradient-to-br from-red-50 to-rose-50 rounded-2xl p-6 border border-red-100">
-                  <div className="flex items-center gap-3 font-bold text-red-800 mb-4 text-lg">
-                    <div className="bg-red-500 rounded-full p-2">
-                      <FaTimesCircle className="text-white" />
+                  {hasItems(selectedEvent.exclusions) && (
+                    <div className="bg-gradient-to-br from-red-50 to-rose-50 rounded-2xl p-6 border border-red-100">
+                      <div className="flex items-center gap-3 font-bold text-red-800 mb-4 text-lg">
+                        <div className="bg-red-500 rounded-full p-2">
+                          <FaTimesCircle className="text-white" />
+                        </div>
+                        Not Included
+                      </div>
+                      <ul className="space-y-2">
+                        {selectedEvent.exclusions.map((item, i) => (
+                          <li key={i} className="flex items-start gap-2 text-red-700">
+                            <FaTimesCircle className="text-red-500 mt-1 flex-shrink-0" size={12} />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    Not Included
-                  </div>
-                  <ul className="space-y-2">
-                    {selectedEvent.exclusions.map((item, i) => (
-                      <li key={i} className="flex items-start gap-2 text-red-700">
-                        <FaTimesCircle className="text-red-500 mt-1 flex-shrink-0" size={12} />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  )}
                 </div>
-              </div>
+              )}
 
               {/* Reviews */}
-              <div className="mb-8 bg-gradient-to-br from-yellow-50 to-amber-50 rounded-2xl p-6 border border-yellow-100">
-                <div className="flex items-center gap-3 font-bold text-yellow-800 mb-4 text-lg">
-                  <div className="bg-yellow-500 rounded-full p-2">
-                    <FaStar className="text-white" />
+              {hasItems(selectedEvent.reviews) && (
+                <div className="mb-8 bg-gradient-to-br from-yellow-50 to-amber-50 rounded-2xl p-6 border border-yellow-100">
+                  <div className="flex items-center gap-3 font-bold text-yellow-800 mb-4 text-lg">
+                    <div className="bg-yellow-500 rounded-full p-2">
+                      <FaStar className="text-white" />
+                    </div>
+                    Traveler Reviews
                   </div>
-                  Traveler Reviews
-                </div>
-                <div className="space-y-4">
-                  {selectedEvent.reviews.map((review, i) => (
-                    <div key={i} className="bg-white/70 rounded-xl p-4 border border-yellow-200">
-                      <div className="flex items-center gap-3 mb-2">
-                        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold">
-                          {review.name.charAt(0)}
-                        </div>
-                        <div>
-                          <span className="font-bold text-gray-900">{review.name}</span>
-                          <div className="flex items-center gap-1">
-                            {[...Array(review.rating)].map((_, idx) => (
-                              <FaStar key={idx} className="text-yellow-500" size={14} />
-                            ))}
+                  <div className="space-y-4">
+                    {selectedEvent.reviews.map((review, i) => (
+                      <div key={i} className="bg-white/70 rounded-xl p-4 border border-yellow-200">
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                            {review.name.charAt(0)}
+                          </div>
+                          <div>
+                            <span className="font-bold text-gray-900">{review.name}</span>
+                            <div className="flex items-center gap-1">
+                              {[...Array(review.rating)].map((_, idx) => (
+                                <FaStar key={idx} className="text-yellow-500" size={14} />
+                              ))}
+                            </div>
                           </div>
                         </div>
+                        <p className="text-gray-700 italic">"{review.text}"</p>
                       </div>
-                      <p className="text-gray-700 italic">"{review.text}"</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Itinerary */}
-              <div className="mb-8 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-2xl p-6 border border-purple-100">
-                <div className="flex items-center gap-3 font-bold text-purple-800 mb-4 text-lg">
-                  <div className="bg-purple-500 rounded-full p-2">
-                    <FaListUl className="text-white" />
-                  </div>
-                  Trip Itinerary
-                </div>
-                <div className="space-y-4">
-                  {selectedEvent.itinerary.map((item, i) => (
-                    <div key={i} className="flex gap-4 group">
-                      <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-lg">
-                        {item.day}
-                      </div>
-                      <div className="flex-1 bg-white/70 rounded-xl p-4 border border-purple-200 group-hover:border-purple-300 transition-colors">
-                        <h5 className="font-bold text-purple-900 text-lg mb-1">{item.title}</h5>
-                        <p className="text-gray-700">{item.description}</p>
-                      </div>
+              {hasItems(selectedEvent.itinerary) && (
+                <div className="mb-8 bg-gradient-to-br from-purple-50 to-indigo-50 rounded-2xl p-6 border border-purple-100">
+                  <div className="flex items-center gap-3 font-bold text-purple-800 mb-4 text-lg">
+                    <div className="bg-purple-500 rounded-full p-2">
+                      <FaListUl className="text-white" />
                     </div>
-                  ))}
+                    Trip Itinerary
+                  </div>
+                  <div className="space-y-4">
+                    {selectedEvent.itinerary.map((item, i) => (
+                      <div key={i} className="flex gap-4 group">
+                        <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-purple-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-lg">
+                          {item.day}
+                        </div>
+                        <div className="flex-1 bg-white/70 rounded-xl p-4 border border-purple-200 group-hover:border-purple-300 transition-colors">
+                          <h5 className="font-bold text-purple-900 text-lg mb-1">{item.title}</h5>
+                          <p className="text-gray-700">{item.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* CTA Button */}
               <div className="text-center">
