@@ -44,6 +44,11 @@ import {
   addCarnivalMemory,
   updateCarnivalMemory,
   deleteCarnivalMemory,
+  fetchRecentCarnivalRegistrations,
+  checkCarnivalPopupIpSeen,
+  markCarnivalPopupIpSeen,
+  classifyInstituteCategory,
+  normalizeInstituteDisplayName,
 } from '../api/events';
 import {
   ACCEPTED_IMAGE_FORMATS,
@@ -55,6 +60,89 @@ import {
 } from '../api/cloudinary';
 
 const CARNIVAL_STORAGE_KEY = 'carnival_last_registration';
+const CARNIVAL_POPUP_SEEN_KEY = 'carnival_recent_popup_seen_v1';
+const CARNIVAL_POPUP_IP_HASH_KEY = 'carnival_recent_popup_ip_hash_v1';
+const CARNIVAL_POPUP_COOKIE = 'carnival_recent_seen=1';
+
+const hasLocalPopupSeen = () => {
+  try {
+    if (localStorage.getItem(CARNIVAL_POPUP_SEEN_KEY) === '1') return true;
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    if (typeof document !== 'undefined' && document.cookie.includes(CARNIVAL_POPUP_COOKIE)) {
+      return true;
+    }
+  } catch {
+    // Ignore cookie access errors
+  }
+  return false;
+};
+
+const saveLocalPopupSeen = (ipHash = null) => {
+  try {
+    localStorage.setItem(CARNIVAL_POPUP_SEEN_KEY, '1');
+    if (ipHash) localStorage.setItem(CARNIVAL_POPUP_IP_HASH_KEY, ipHash);
+  } catch {
+    // Ignore storage errors
+  }
+  try {
+    if (typeof document !== 'undefined') {
+      document.cookie = `${CARNIVAL_POPUP_COOKIE}; path=/; max-age=2592000; SameSite=Lax`;
+    }
+  } catch {
+    // Ignore cookie errors
+  }
+};
+
+const resolveVisitorIpHash = async () => {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 1600) : null;
+
+  try {
+    const res = await fetch('https://api.ipify.org?format=json', {
+      signal: controller?.signal,
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const ip = String(json?.ip || '').trim();
+    if (!ip) return null;
+
+    if (typeof window !== 'undefined' && window.crypto?.subtle) {
+      const encoded = new TextEncoder().encode(`carnival-2027:${ip}`);
+      const digest = await window.crypto.subtle.digest('SHA-256', encoded);
+      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    return ip;
+  } catch {
+    return null;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+};
+
+const formatRelativeJoinTime = (dateStr) => {
+  if (!dateStr) return 'Recently';
+  const parsed = new Date(dateStr).getTime();
+  if (Number.isNaN(parsed)) return 'Recently';
+  const diffMin = Math.max(0, Math.floor((Date.now() - parsed) / 60000));
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays}d ago`;
+};
+
+const getStudentInitials = (name = '') => {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'SS';
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+};
 
 const EVENT = {
   name: 'Adventure Carnival 2.0 – Manali 2027',
@@ -258,6 +346,12 @@ const InterIITCarnival = () => {
   const [showFloatingRegister, setShowFloatingRegister] = useState(false);
   const [dismissedFloatingRegister, setDismissedFloatingRegister] = useState(false);
 
+  // Smart first-visit recent registrations popup (shown once per visitor / IP)
+  const [recentStudents, setRecentStudents] = useState([]);
+  const [showRecentPopup, setShowRecentPopup] = useState(false);
+  const [isRecentPopupPaused, setIsRecentPopupPaused] = useState(false);
+  const [brokenAvatarIds, setBrokenAvatarIds] = useState({});
+
   const loadMemories = async () => {
     setMemoriesLoading(true);
     const { memories: dbMemories } = await fetchCarnivalMemories();
@@ -284,13 +378,66 @@ const InterIITCarnival = () => {
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
 
+    let cancelled = false;
+    let showTimer = null;
+
+    const initRecentRegistrationsPopup = async () => {
+      if (hasLocalPopupSeen()) return;
+
+      const [ipHash, recentResult] = await Promise.all([
+        resolveVisitorIpHash(),
+        fetchRecentCarnivalRegistrations(2),
+      ]);
+
+      if (cancelled) return;
+
+      if (ipHash) {
+        try {
+          if (localStorage.getItem(CARNIVAL_POPUP_IP_HASH_KEY) === ipHash) {
+            saveLocalPopupSeen(ipHash);
+            return;
+          }
+        } catch {
+          // Ignore storage error
+        }
+        const alreadySeenOnIp = await checkCarnivalPopupIpSeen(ipHash);
+        if (cancelled) return;
+        if (alreadySeenOnIp) {
+          saveLocalPopupSeen(ipHash);
+          return;
+        }
+      }
+
+      const students = Array.isArray(recentResult?.students) ? recentResult.students : [];
+      if (students.length === 0) return;
+
+      showTimer = setTimeout(() => {
+        if (cancelled) return;
+        setRecentStudents(students);
+        setShowRecentPopup(true);
+        saveLocalPopupSeen(ipHash);
+        markCarnivalPopupIpSeen(ipHash);
+      }, 850);
+    };
+
+    initRecentRegistrationsPopup();
     loadMemories();
     return () => {
+      cancelled = true;
+      if (showTimer) clearTimeout(showTimer);
       subscription.unsubscribe();
       window.removeEventListener('carnival-registration-updated', handleRegUpdated);
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
+
+  useEffect(() => {
+    if (!showRecentPopup || isRecentPopupPaused) return undefined;
+    const hideTimer = setTimeout(() => {
+      setShowRecentPopup(false);
+    }, 15000);
+    return () => clearTimeout(hideTimer);
+  }, [showRecentPopup, isRecentPopupPaused]);
 
   const filteredMemories = memories.filter((item) => {
     if (memoryFilter === 'all') return true;
@@ -1095,8 +1242,116 @@ const InterIITCarnival = () => {
 
       <Footer />
 
+      {/* Smart First-Visit Recent Registrations Popup (Last 2 Students) */}
+      {showRecentPopup && recentStudents.length > 0 && !activeMemory && !isMemoryModalOpen && (
+        <aside
+          aria-label="Recently registered Carnival students"
+          onMouseEnter={() => setIsRecentPopupPaused(true)}
+          onMouseLeave={() => setIsRecentPopupPaused(false)}
+          className="fixed bottom-3 left-3 right-3 sm:right-auto sm:bottom-5 sm:left-5 sm:w-[350px] z-40 rounded-2xl border border-sky-400/35 bg-slate-950/95 p-3.5 text-white shadow-[0_18px_42px_-10px_rgba(2,132,199,0.6)] backdrop-blur-md"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                Recently Registered
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRecentPopup(false)}
+              className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white transition-colors"
+              aria-label="Close recent registrations popup"
+            >
+              <FaTimes size={12} />
+            </button>
+          </div>
+
+          <div className="mt-2.5 space-y-2">
+            {recentStudents.slice(0, 2).map((student, idx) => {
+              const avatarKey = student.id || idx;
+              const hasValidPhoto = Boolean(student.passport_photo) && !brokenAvatarIds[avatarKey];
+              const categoryBadge =
+                classifyInstituteCategory(student.institution) ||
+                classifyInstituteCategory(student.campus_name);
+              const instituteDisplay =
+                normalizeInstituteDisplayName(student.institution, student.campus_name) ||
+                'Campus Student';
+
+              return (
+                <div
+                  key={avatarKey}
+                  className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2"
+                >
+                  {hasValidPhoto ? (
+                    <img
+                      src={getBrowserSafeImageUrl(student.passport_photo, { width: 140 })}
+                      alt={student.name || 'Registered student'}
+                      loading="lazy"
+                      decoding="async"
+                      onError={() =>
+                        setBrokenAvatarIds((prev) => ({ ...prev, [avatarKey]: true }))
+                      }
+                      className="h-10 w-10 shrink-0 rounded-full object-cover border border-sky-400/50 bg-slate-800"
+                    />
+                  ) : (
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-sky-400/40 bg-gradient-to-br from-sky-500 to-indigo-600 text-xs font-black text-white">
+                      {getStudentInitials(student.name)}
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="truncate text-xs font-extrabold text-white">
+                        {student.name || 'Student'}
+                      </p>
+                      {categoryBadge && (
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                            categoryBadge === 'Alumni'
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/35'
+                              : 'bg-sky-500/20 text-sky-300 border border-sky-400/35'
+                          }`}
+                        >
+                          {categoryBadge}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                      <span className="truncate">{instituteDisplay}</span>
+                      <span className="shrink-0 text-[10px] text-slate-400">
+                        {formatRelativeJoinTime(student.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <span className="text-[10px] font-medium text-slate-300">
+              Limited 20 seats / campus
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowRecentPopup(false);
+                handleRegisterClick();
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3 py-1 text-[11px] font-bold text-white hover:brightness-110 transition-all cursor-pointer"
+            >
+              Join Now <FaArrowRight size={9} />
+            </button>
+          </div>
+        </aside>
+      )}
+
       {/* Floating Quick-Register Widget */}
-      {showFloatingRegister && !dismissedFloatingRegister && !activeMemory && !isMemoryModalOpen && (
+      {showFloatingRegister && !dismissedFloatingRegister && !showRecentPopup && !activeMemory && !isMemoryModalOpen && (
         <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex items-center gap-2 rounded-full border border-sky-400/40 bg-slate-950/90 p-1.5 pl-3 shadow-[0_12px_32px_-6px_rgba(2,132,199,0.55)] backdrop-blur-md">
           <div className="hidden sm:flex flex-col leading-tight pr-1">
             <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">

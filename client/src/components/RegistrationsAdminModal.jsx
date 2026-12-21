@@ -419,9 +419,9 @@ const RegistrationsAdminModal = ({ isOpen, onClose, lastViewedAt }) => {
         transaction_no: trimmedTxn,
         ...(isCarnivalRow || editingReg.payment_status != null || editingReg.payment_received != null
           ? {
-              payment_status: editForm.payment_status || 'pending',
-              payment_received: trimmedPaymentReceived || null,
-            }
+            payment_status: editForm.payment_status || 'pending',
+            payment_received: trimmedPaymentReceived || null,
+          }
           : {}),
         ...(isCarnivalRow
           ? {

@@ -383,6 +383,87 @@ export const updateFeedbackRecord = async (id, updatedData) => {
   }
 };
 
+export const classifyInstituteCategory = (institutionText = '') => {
+  const upper = String(institutionText).toUpperCase();
+  if (/\bALUMNI\b/.test(upper)) return 'Alumni';
+  if (/\bOTHER\s+COLLEGE\b/.test(upper)) return 'Other College';
+  if (/\bIIIT\b/.test(upper)) return 'IIIT';
+  if (/\bNIT\b/.test(upper)) return 'NIT';
+  if (/\bIIM\b/.test(upper)) return 'IIM';
+  if (/\bIIT\b/.test(upper)) return 'IIT';
+  return null;
+};
+
+export const normalizeInstituteDisplayName = (institution = '', campusName = '') => {
+  let raw = String(institution || '').trim() || String(campusName || '').trim();
+  if (!raw) return '';
+
+  raw = raw.replace(
+    /^(IIIT|NIT|IIM|IIT|Alumni|Other College)\s*[-:]\s*/i,
+    (_, prefix) => {
+      const lower = prefix.toLowerCase();
+      if (lower === 'alumni' || lower === 'other college') return '';
+      return `${prefix.toUpperCase()} `;
+    }
+  );
+  raw = raw.replace(/^(IIIT|NIT|IIM|IIT)\s+\1\b/i, (_, prefix) => prefix.toUpperCase());
+  return raw.replace(/\s+/g, ' ').trim() || String(campusName || '').trim();
+};
+
+/**
+ * Fetch the latest N Inter IIT Carnival 2.0 registrations (public-safe fields only).
+ * Uses privacy-safe RPC first, falling back to scoped SELECT if permitted.
+ */
+export const fetchRecentCarnivalRegistrations = async (limit = 2) => {
+  try {
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      'get_recent_carnival_registrations',
+      { limit_count: limit }
+    );
+    if (!rpcError && Array.isArray(rpcData)) {
+      return { students: rpcData.slice(0, limit), error: null };
+    }
+
+    const { data, error } = await supabase
+      .from('registrations')
+      .select('id, name, institution, campus_name, passport_photo, created_at')
+      .eq('trip_type', 'inter_iit_2.0')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) throw error;
+    return { students: Array.isArray(data) ? data : [], error: null };
+  } catch (error) {
+    return { students: [], error: error?.message || 'Unable to fetch recent registrations' };
+  }
+};
+
+/**
+ * Optional Supabase RPC check/mark by hashed visitor IP so incognito/other browsers
+ * on the same IP also avoid repeating the recent-registrations popup on refresh.
+ */
+export const checkCarnivalPopupIpSeen = async (ipHash) => {
+  if (!ipHash) return false;
+  try {
+    const { data, error } = await supabase.rpc('check_carnival_popup_ip', {
+      p_ip_hash: ipHash,
+    });
+    if (error) return false;
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+};
+
+export const markCarnivalPopupIpSeen = async (ipHash) => {
+  if (!ipHash) return;
+  try {
+    await supabase.rpc('mark_carnival_popup_ip', { p_ip_hash: ipHash });
+  } catch {
+    // Non-critical if optional RPC table is not configured
+  }
+};
+
 /**
  * Submit a Trip Registration
  */

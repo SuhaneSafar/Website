@@ -12,7 +12,7 @@ import { FaTimes, FaCloudUploadAlt, FaQrcode, FaRegCopy, FaCheck, FaCheckCircle,
 
 // UPI and QR CODE
 const UPI_ID = "9635181037@apl";
-const QR_IMAGE = "/qr.png";
+const QR_IMAGE = "/payment-qr.jpg";
 
 const CARNIVAL_PICKUP_POINTS = ['IIT Delhi', 'IIT Roorkee', 'Chandigarh'];
 const CARNIVAL_INSTITUTE_TYPES = ['IIT', 'NIT', 'IIIT', 'IIM', 'Alumni', 'Other College'];
@@ -380,14 +380,14 @@ const RegistrationModal = () => {
         : []),
       ...(registrationData.trip_type === 'inter_iit_2.0'
         ? [
-            ['Travel Schedule', '22 Jan Departure (IIT Delhi) -> 23 Jan Manali Arrival'],
-            [
-              'Package Cost',
-              /\bAlumni\b/i.test(registrationData.institution || '')
-                ? '₹8,000 (Alumni)'
-                : '₹7,500',
-            ],
-          ]
+          ['Travel Schedule', '22 Jan Departure (IIT Delhi) -> 23 Jan Manali Arrival'],
+          [
+            'Package Cost',
+            /\bAlumni\b/i.test(registrationData.institution || '')
+              ? '₹8,000 (Alumni)'
+              : '₹7,500',
+          ],
+        ]
         : []),
       ...(registrationData.tshirt_size
         ? [['T-Shirt Size', registrationData.tshirt_size]]
@@ -901,8 +901,12 @@ const RegistrationModal = () => {
                 </h3>
 
                 <div className="flex flex-col md:flex-row gap-6 sm:gap-8 items-start">
-                  <div className="bg-white p-2 rounded-xl shrink-0 mx-auto md:mx-0">
-                    <img src={QR_IMAGE} alt="UPI QR Code" className="w-36 h-36 sm:w-40 sm:h-40 object-cover rounded-lg" />
+                  <div className="bg-white p-1.5 rounded-xl shrink-0 mx-auto md:mx-0 shadow-md">
+                    <img
+                      src={QR_IMAGE}
+                      alt="UPI Payment QR Code (9635181037@apl)"
+                      className="w-40 sm:w-44 h-auto object-contain rounded-lg"
+                    />
                   </div>
                   <div className="flex-1 space-y-4 text-slate-300 w-full">
                     <div className="flex flex-col gap-1">
